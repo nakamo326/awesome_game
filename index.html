@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neon Shaker</title>
+<meta name="claude:search" content="ネオン・シェイカーは、魔法のカクテルで弾を強化しながら地下ダンジョンを潜るトップビュー見下ろし型シューティングのローグライト。敵が落とす5色のエッセンスを3つ混ぜてカクテルを作り、レリックと組み合わせてビルドを育てる。ネオンが光る夜のバーとダンジョンを舞台に、マウスで狙ってWASDで動く。ツインスティックシューター、弾幕、ハクスラ風のゲーム。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv" width="960" height="600"></canvas>
+
+  <div id="hud" class="hide">
+    <div id="hudL">
+      <div id="hudTop">
+        <div id="hearts"></div>
+        <div id="coins"></div>
+        <div id="ess"></div>
+      </div>
+      <div id="elems"></div>
+    </div>
+    <div id="floorLabel"></div>
+    <div id="relicBar"></div>
+    <div id="bossBar" class="hide"><div id="bossName"></div><div id="bossTrack"><div id="bossFill"></div></div></div>
+    <div id="banner"></div>
+  </div>
+
+  <div id="tip" class="hide"></div>
+
+  <!-- title -->
+  <section id="title" class="ov">
+    <div class="titleBox">
+      <p class="sub">真夜中の地下酒場ダンジョン</p>
+      <h1>NEON SHAKER</h1>
+      <p class="jp">ネオン・シェイカー</p>
+      <p class="lead">魔力の雫を3つシェイクしてカクテルを作り、魔弾に効果をつけて撃ちまくるローグライト・シューター。</p>
+      <div class="btns">
+        <button id="bStart" class="big">開店する（はじめから）</button>
+        <button id="bBook">レシピ帳</button>
+        <button id="bHow">遊び方</button>
+      </div>
+      <div id="records"></div>
+    </div>
+  </section>
+
+  <section id="how" class="ov hide">
+    <div class="panel">
+      <h2>遊び方</h2>
+      <ul class="how">
+        <li><b>WASD / 矢印</b> 移動　<b>マウス</b> 照準　<b>左クリック長押し</b> 射撃</li>
+        <li><b>Space / 右クリック</b> ダッシュ（無敵時間あり）　<b>F</b> オート射撃の切替</li>
+        <li><b>Esc / P</b> 一時停止とビルド確認　<b>M</b> 音のオンオフ</li>
+        <li>敵は<b>エッセンス</b>（炎・氷・雷・毒・虚の5色の雫）を落とす。フロアの合間のバーで<b>3つ混ぜてカクテル</b>にすると、魔弾にその属性が乗る。</li>
+        <li>特定の3つの組み合わせは<b>名作レシピ</b>。とびきりの効果があり、見つけたものはレシピ帳に残る。</li>
+        <li>部屋をクリアすると扉が開く。扉の印で次の部屋（戦闘・宝・エリート・店・休憩・？）を選ぶ。</li>
+        <li>4つのフロアの奥にいる<b>ラスト・オーダー</b>を倒せばクリア。その先は「おかわり」でどこまでも続けられる。</li>
+      </ul>
+      <button class="back">もどる</button>
+    </div>
+  </section>
+
+  <section id="book" class="ov hide">
+    <div class="panel wide">
+      <h2>レシピ帳</h2>
+      <p class="note" id="bookCount"></p>
+      <div id="bookList"></div>
+      <button class="back">もどる</button>
+    </div>
+  </section>
+
+  <!-- bar -->
+  <section id="bar" class="ov hide">
+    <div class="barGrid">
+      <div class="barLeft">
+        <canvas id="barCv" width="360" height="300"></canvas>
+        <div id="dialog"><div id="dName">ノワール</div><div id="dText"></div><div id="dNext">▼ クリック</div></div>
+      </div>
+      <div class="barRight">
+        <h2>シェイカー</h2>
+        <p class="note">手持ちの雫を3つ選んでシェイク。1つにつき、その属性のレベルが1上がる。</p>
+        <div id="essPick"></div>
+        <div id="slots"><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
+        <div id="preview"></div>
+        <div class="btns">
+          <button id="bShake" class="big">シェイク！</button>
+          <button id="bClear">戻す</button>
+          <button id="bBook2">レシピ帳</button>
+        </div>
+        <div id="mixed"></div>
+        <button id="bNext" class="big go">ダンジョンへ降りる</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- generic modal (relic choice / shop / event / pause / gameover) -->
+  <section id="modal" class="ov hide">
+    <div class="panel" id="mPanel">
+      <h2 id="mTitle"></h2>
+      <p class="note" id="mNote"></p>
+      <div id="mBody"></div>
+      <div class="btns" id="mBtns"></div>
+    </div>
+  </section>
+
+  <div id="fade"></div>
+</div>
+
+<script src="js/audio.js"></script>
+<script src="js/data.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

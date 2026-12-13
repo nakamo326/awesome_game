@@ -1,0 +1,236 @@
+// ---------- static game data ----------
+const ESS = {
+  fire:  { name: '炎', full: 'エンバー', color: '#ff6a3d', desc: 'ダメージ+8%。命中で燃焼。Lv3から燃えた敵が爆発する。' },
+  ice:   { name: '氷', full: 'フロスト', color: '#6fd8ff', desc: '命中で減速。Lv3から確率で凍結し、凍った敵は+50%被ダメ、倒すと砕ける。' },
+  volt:  { name: '雷', full: 'ボルト',   color: '#ffe14a', desc: '連射+8%。確率で近くの敵へ連鎖する稲妻。' },
+  venom: { name: '毒', full: 'ヴェノム', color: '#7dff6a', desc: '命中ごとに毒が重なる。Lv3から倒した敵が毒霧をまき散らす。' },
+  void:  { name: '虚', full: 'ヴォイド', color: '#c070ff', desc: '弾が追尾する。Lv2ごとに弾+1。Lv3から確率で小さなブラックホール。' },
+};
+const ESS_IDS = Object.keys(ESS);
+
+// Named recipes: 3 essences (order-free). Effects are read by the game via player.rec[id].
+const RECIPES = [
+  { id: 'hellfire', ing: ['fire', 'fire', 'fire'], name: 'ヘルファイア・ショット', desc: '6発ごとに巨大な火球を撃つ。着弾で大爆発。', hint: '炎だけを三度。熱いのが好きな客の定番さ。' },
+  { id: 'diamond',  ing: ['ice', 'ice', 'ice'], name: 'ダイヤモンド・ダスト', desc: '3.5秒ごとに周囲へ凍てつく衝撃波を放つ。', hint: '氷を三つ…なんて頼む客は、たいてい星屑が好きなんだ。' },
+  { id: 'storm',    ing: ['volt', 'volt', 'volt'], name: 'サンダー・ストーム', desc: '0.7秒ごとにランダムな敵へ落雷。', hint: '雷を三つ混ぜると、空が黙っていない。' },
+  { id: 'plague',   ing: ['venom', 'venom', 'venom'], name: 'グリーン・ペスト', desc: '動くと足跡に毒沼が広がる。', hint: '毒を三杯。歩いた跡が全部あぶない。' },
+  { id: 'horizon',  ing: ['void', 'void', 'void'], name: 'イベント・ホライズン', desc: '射程の尽きた弾がブラックホールに変わる。', hint: '虚を三つ。底なしのグラスになるよ。' },
+  { id: 'prism',    ing: ['fire', 'ice', 'volt'], name: 'プリズム・スリング', desc: '会心率+15%。会心が虹色の爆発を起こす。', hint: '赤・青・黄。三原色のカクテルは光るんだ。' },
+  { id: 'lotus',    ing: ['fire', 'venom', 'void'], name: 'ブラック・ロータス', desc: '倒した敵から追尾する魂火が3つ飛ぶ。', hint: '炎と毒と虚。黒い蓮の花が咲く。' },
+  { id: 'moon',     ing: ['ice', 'ice', 'void'], name: 'ミラー・ムーン', desc: '氷の月が2つ周囲を回り、触れた敵を切り裂く。', hint: '氷二つに虚を一滴。夜空に月が増える。' },
+  { id: 'plasma',   ing: ['fire', 'volt', 'volt'], name: 'プラズマ・ハイボール', desc: '弾が+2体貫通し、弾速+30%。', hint: '雷二つに炎ひとつ。シュワっと突き抜ける。' },
+  { id: 'mint',     ing: ['ice', 'venom', 'venom'], name: 'フローズン・ミント', desc: 'ダッシュの終わりに12方向の弾をばらまく。', hint: '毒二つに氷。すっとする一杯さ。走ると弾ける。' },
+  { id: 'warp',     ing: ['volt', 'void', 'void'], name: 'ワープ・トニック', desc: 'ダッシュの再使用-50%。ダッシュで通り抜けた敵に雷撃。', hint: '虚二つに雷。速すぎて残像が殴る。' },
+  { id: 'dragon',   ing: ['fire', 'fire', 'venom'], name: 'ドラゴン・ブレス', desc: '被弾すると周囲を焼き尽くす大爆発。さらに1回だけ致命傷を耐える。', hint: '炎二つに毒。竜は痛みで目を覚ます。' },
+  { id: 'aurora',   ing: ['ice', 'volt', 'venom'], name: 'オーロラ・フィズ', desc: '連鎖した稲妻が敵を凍らせ、毒を2重に重ねる。', hint: '氷・雷・毒。北の空みたいに揺れるよ。' },
+  { id: 'eclipse',  ing: ['fire', 'void', 'void'], name: 'エクリプス', desc: '弾が大きくなり、ダメージ+35%。', hint: '虚二つに炎。太陽を飲みこむ夜の味。' },
+];
+const recipeKey = arr => arr.slice().sort().join('+');
+const RECIPE_BY_KEY = Object.fromEntries(RECIPES.map(r => [recipeKey(r.ing), r]));
+
+const RARITY = {
+  common:    { name: 'コモン', color: '#d9d4ea', w: 60 },
+  rare:      { name: 'レア', color: '#4fb6ff', w: 28 },
+  epic:      { name: 'エピック', color: '#c46bff', w: 10 },
+  legendary: { name: 'レジェンド', color: '#ffae2b', w: 3 },
+};
+
+// Relics. apply(p) mutates player stats.
+const RELICS = [
+  { id: 'lime', r: 'common', ic: '◐', name: 'ライムの皮', desc: 'ダメージ+3', apply: p => p.s.dmg += 3 },
+  { id: 'soda', r: 'common', ic: '∴', name: '炭酸の泡', desc: '連射速度+15%', apply: p => p.s.rateMul *= 1.15 },
+  { id: 'straw', r: 'common', ic: '│', name: '長いストロー', desc: '射程+40%、弾速+10%', apply: p => { p.s.range *= 1.4; p.s.shotSpeed *= 1.1; } },
+  { id: 'coaster', r: 'common', ic: '◎', name: 'ゴムのコースター', desc: '弾が壁で1回跳ねる', apply: p => p.s.bounce += 1 },
+  { id: 'sneaker', r: 'common', ic: '»', name: '店のスニーカー', desc: '移動速度+12%', apply: p => p.s.speed *= 1.12 },
+  { id: 'glass', r: 'common', ic: '♡', name: '予備のグラス', desc: '最大ハート+1、ハート1回復', apply: p => { p.s.maxHp += 1; p.hp += 1; } },
+  { id: 'salt', r: 'common', ic: '✧', name: '塩の縁取り', desc: '会心率+7%', apply: p => p.s.crit += 0.07 },
+  { id: 'ice', r: 'common', ic: '❖', name: '袋入りの氷', desc: 'ランダムなエッセンスを3つ得る', apply: p => { for (let i = 0; i < 3; i++) p.ess[pick(ESS_IDS)]++; } },
+  { id: 'magnet', r: 'common', ic: 'U', name: '磁石のマドラー', desc: '拾える範囲が大きくなる、コイン+1枚ずつ', apply: p => { p.s.magnet += 80; p.s.coinBonus += 1; } },
+
+  { id: 'twin', r: 'rare', ic: 'Ⅱ', name: 'ツインストロー', desc: '弾+1', apply: p => p.s.count += 1 },
+  { id: 'pick', r: 'rare', ic: '↣', name: '貫通アイスピック', desc: '弾が+2体貫通', apply: p => p.s.pierce += 2 },
+  { id: 'cherry', r: 'rare', ic: '♁', name: '追尾チェリー', desc: '弾がゆるく追尾する', apply: p => p.s.homing += 2.2 },
+  { id: 'jug', r: 'rare', ic: '◉', name: 'でかいジョッキ', desc: '弾サイズ+60%、ダメージ+35%、連射-10%', apply: p => { p.s.size *= 1.6; p.s.dmgMul *= 1.35; p.s.rateMul *= 0.9; } },
+  { id: 'tomato', r: 'rare', ic: '♥', name: '吸血トマト', desc: '20体倒すごとにハート1回復', apply: p => p.s.lifeKills = p.s.lifeKills ? Math.max(8, p.s.lifeKills - 6) : 20 },
+  { id: 'olive', r: 'rare', ic: '●', name: 'クリティカル・オリーブ', desc: '会心ダメージ+100%、会心率+5%', apply: p => { p.s.critMul += 1; p.s.crit += 0.05; } },
+  { id: 'lemon', r: 'rare', ic: '✶', name: '分裂レモン', desc: '弾が敵に当たると3つの小弾に分かれる', apply: p => p.s.split += 1 },
+  { id: 'mirror', r: 'rare', ic: '⇄', name: '後ろ向きの鏡', desc: '後ろにも弾を撃つ', apply: p => p.s.backShot += 1 },
+  { id: 'muddler', r: 'rare', ic: '⟋', name: 'ガラスのマドラー', desc: 'ダッシュの再使用-35%、無敵時間が延びる', apply: p => { p.s.dashCd *= 0.65; p.s.dashInv += 0.12; } },
+  { id: 'goldc', r: 'rare', ic: '¤', name: '金のコースター', desc: 'コインの出現量2倍。持っているコイン10枚ごとにダメージ+1%', apply: p => { p.s.coinMul *= 2; p.s.greed = 1; } },
+  { id: 'bitters', r: 'rare', ic: '✚', name: 'アンゴスチュラ・ビターズ', desc: '属性の効果+25%（燃焼・毒・稲妻・凍結）', apply: p => p.s.elemPow *= 1.25 },
+
+  { id: 'triple', r: 'epic', ic: 'Ⅲ', name: 'トリプル・ショットグラス', desc: '弾+2、ダメージ-15%', apply: p => { p.s.count += 2; p.s.dmgMul *= 0.85; } },
+  { id: 'cannon', r: 'epic', ic: '⊗', name: 'ガラスの大砲', desc: 'ダメージ×1.9、最大ハート-2（最低1）', apply: p => { p.s.dmgMul *= 1.9; p.s.maxHp = Math.max(1, p.s.maxHp - 2); p.hp = Math.min(p.hp, p.s.maxHp); } },
+  { id: 'cork', r: 'epic', ic: '✺', name: '爆発するコルク', desc: '弾が着弾時に爆発する', apply: p => p.s.explode += 1 },
+  { id: 'orbit', r: 'epic', ic: '❂', name: '周回するオリーブ', desc: 'オリーブ3つが周囲を回って敵を削る', apply: p => p.s.orbitals += 3 },
+  { id: 'berg', r: 'epic', ic: '▲', name: 'ロックの氷山', desc: '全属性のレベル+1', apply: p => ESS_IDS.forEach(k => p.el[k]++) },
+  { id: 'gatling', r: 'epic', ic: '≋', name: 'ガトリング・シェイカー', desc: '連射×1.7、弾が少しブレる', apply: p => { p.s.rateMul *= 1.7; p.s.inacc += 0.12; } },
+  { id: 'ghostice', r: 'epic', ic: '◇', name: '幽霊のアイスキューブ', desc: '被弾した直後の無敵時間が2倍、被弾時に周囲の敵弾を消す', apply: p => { p.s.invMul *= 2; p.s.clearOnHit = 1; } },
+
+  { id: 'bottle', r: 'legendary', ic: '∞', name: '無限のボトル', desc: '10発ごとに16方向へ弾の輪を放つ', apply: p => p.s.ringEvery = p.s.ringEvery ? Math.max(4, p.s.ringEvery - 3) : 10 },
+  { id: 'tie', r: 'legendary', ic: '⋈', name: 'マスターの蝶ネクタイ', desc: 'ダメージ・連射・移動・射程すべて+20%、ハート+1', apply: p => { p.s.dmgMul *= 1.2; p.s.rateMul *= 1.2; p.s.speed *= 1.2; p.s.range *= 1.2; p.s.maxHp += 1; p.hp += 1; } },
+  { id: 'moonliq', r: 'legendary', ic: '☾', name: '月光のリキュール', desc: '弾が飛びながら2つに分裂していく', apply: p => p.s.fractal += 1 },
+  { id: 'holeoli', r: 'legendary', ic: '◍', name: '事象の地平オリーブ', desc: '虚Lv+3、弾の追尾がさらに強くなる', apply: p => { p.el.void += 3; p.s.homing += 2; } },
+];
+const RELIC_BY_ID = Object.fromEntries(RELICS.map(r => [r.id, r]));
+
+// Enemy archetypes. cost is used for wave budgeting.
+const ENEMIES = {
+  slime:   { name: 'スライム', hp: 24, r: 13, speed: 72, cost: 1, color: '#7cf07a', ai: 'chase' },
+  bat:     { name: 'コウモリ', hp: 12, r: 9, speed: 150, cost: 1, color: '#c07cff', ai: 'bat' },
+  spitter: { name: 'つば吐き', hp: 26, r: 12, speed: 70, cost: 2, color: '#ff9f4a', ai: 'spitter' },
+  charger: { name: '突進ボトル', hp: 42, r: 14, speed: 60, cost: 2, color: '#ff5470', ai: 'charger' },
+  splitter:{ name: '分裂ゼリー', hp: 46, r: 19, speed: 55, cost: 3, color: '#4ff0c8', ai: 'chase', split: true },
+  mini:    { name: 'ちびゼリー', hp: 12, r: 9, speed: 110, cost: 0, color: '#4ff0c8', ai: 'chase' },
+  turret:  { name: '樽砲台', hp: 55, r: 16, speed: 0, cost: 3, color: '#d9a35a', ai: 'turret' },
+  wizard:  { name: '酔いどれ魔術師', hp: 44, r: 13, speed: 50, cost: 3, color: '#ff6bd6', ai: 'wizard' },
+  bomber:  { name: 'ばくだん樽', hp: 22, r: 12, speed: 120, cost: 2, color: '#ffd23f', ai: 'bomber' },
+  ghost:   { name: 'ゆうれいグラス', hp: 34, r: 13, speed: 95, cost: 2, color: '#a8f4ff', ai: 'ghost' },
+};
+
+const FLOORS = [
+  { name: '酒蔵の地下', tint: ['#1a1209', '#2a1c0d', '#ffb347'], pool: ['slime', 'slime', 'bat', 'spitter', 'charger'], boss: 'grog' },
+  { name: '凍れるワインセラー', tint: ['#08121c', '#0e2233', '#6fd8ff'], pool: ['slime', 'bat', 'spitter', 'charger', 'splitter', 'bomber'], boss: 'verglas' },
+  { name: '雷鳴の蒸留塔', tint: ['#120d1c', '#241638', '#ffe14a'], pool: ['bat', 'spitter', 'charger', 'splitter', 'turret', 'wizard', 'bomber'], boss: 'alembic' },
+  { name: '虚空のラウンジ', tint: ['#10061a', '#22093a', '#ff3d9a'], pool: ['spitter', 'charger', 'splitter', 'turret', 'wizard', 'bomber', 'ghost', 'ghost'], boss: 'lastorder' },
+];
+
+const BOSSES = {
+  grog:      { name: '酔いどれスライム王 グロッグ', hp: 950, r: 44, color: '#8bff6a' },
+  verglas:   { name: '氷のソムリエ ヴェルグラ', hp: 1500, r: 30, color: '#9be8ff' },
+  alembic:   { name: '蒸留機械 アランビック', hp: 2200, r: 40, color: '#ffd84a' },
+  lastorder: { name: '最後の一杯 ラスト・オーダー', hp: 3600, r: 38, color: '#ff4fa6' },
+};
+
+const ROOM_TYPES = {
+  combat:   { name: '戦闘', ic: '⚔', color: '#ff6a6a', desc: 'エッセンスとコイン' },
+  treasure: { name: '宝物', ic: '◆', color: '#ffd23f', desc: 'レリックを1つ選ぶ' },
+  elite:    { name: 'エリート', ic: '☠', color: '#ff3d9a', desc: '強敵。レア以上のレリック' },
+  shop:     { name: 'ショップ', ic: '¤', color: '#4fe0a0', desc: 'コインで買い物' },
+  rest:     { name: '休憩', ic: '♨', color: '#7fc8ff', desc: 'ハート回復' },
+  event:    { name: '？？？', ic: '?', color: '#c070ff', desc: '何かが起きる' },
+  boss:     { name: 'ボス', ic: '♛', color: '#ff2a55', desc: 'フロアの主' },
+};
+
+// Bar dialogue. Each entry is a list of lines.
+const STORY = {
+  intro: [
+    'いらっしゃい。…と言いたいところだけど、今夜のきみは客じゃなくて“見習い”だったね。',
+    'この店「ネオン・シェイカー」の地下には、古い酒蔵がダンジョンみたいに広がってる。',
+    '毎晩0時になると、酒の精が暴れだしてね。今夜はとびきり騒がしい。',
+    '下で敵を倒すと、魔力の雫——エッセンスが落ちる。炎・氷・雷・毒・虚の5種類だ。',
+    '雫は3つでカクテル1杯。ここでシェイクすれば、きみの魔弾にその“味”がつく。',
+    '組み合わせ次第じゃ、とんでもない“名作”が生まれる。レシピ帳は自分の舌で埋めること。',
+    '手始めに3滴あげよう。まずは一杯、作ってごらん。',
+  ],
+  after1: [
+    'おかえり。グロッグ王を倒したって？ あいつ、昔はうちの常連でね。ツケが溜まってたんだ。',
+    '次は凍れるワインセラー。冷えたものが好きなソムリエが住みついてる。',
+    '雫が余ってるなら、ここで混ぜていきな。カウンターは逃げないよ。',
+  ],
+  after2: [
+    'ヴェルグラか…。「テイスティングは凍るくらいがちょうどいい」が口癖だった。',
+    'その下は蒸留塔。雷を燃料にして酒を造る、とんでもない機械が動いてる。',
+    '強い一杯には強い組み合わせがいる。同じ雫ばかりじゃなく、混ぜる勇気もね。',
+  ],
+  after3: [
+    '…ここまで来たか。正直、驚いてる。',
+    'いちばん下は「虚空のラウンジ」。そこにいるのは“ラスト・オーダー”。',
+    'この店が開いた夜に仕込まれた、最初で最後の一本さ。世界中の夜を閉店させたがってる。',
+    'グラスを空けたら、行っておいで。帰ったら一杯おごるよ。',
+  ],
+  ending: [
+    '…閉店の鐘が鳴らなかった。きみがラスト・オーダーを止めたんだね。',
+    '最初はグラスの持ち方も知らなかったのに。いい腕になった。',
+    '約束の一杯、どうぞ。名前は…そうだな、きみの名前をつけておこう。',
+    'さて。“おかわり”が欲しいなら、地下はまだ開いてるよ。もっと濃くしておく。',
+  ],
+  loop: [
+    'おかわりだね。地下の連中も、さっきより酔いが回ってる。',
+    'ここから先は、きみのビルドがどこまで壊れるかの勝負だ。楽しんでおいで。',
+  ],
+  loopclear: [
+    'また止めてきたのかい。きみ、もう見習いじゃないね。',
+    'グラスの底が見えないくらい、強いビルドになってる。',
+    'さて、まだ飲めるかい？',
+  ],
+  rest: [
+    '「休憩も仕事のうち。水を一杯、飲んでいきな」――ノワールのメモが置いてある。',
+    '壁の落書き：「炎と氷と雷。三原色は光る」',
+    '古いコースターの裏：「虚に炎を一滴。夜が太陽を飲む」',
+    '樽の陰の手帳：「毒を三つ。歩いた跡が全部あぶない」',
+    'ノワールの走り書き：「氷二つに虚。月が増える」',
+    '床に転がるメモ：「炎ふたつに毒ひとつ。竜は痛みで目を覚ます」',
+    '空き瓶のラベル：「氷・雷・毒。北の空の色」',
+  ],
+};
+
+// Mystery events. Each choice: label, cond(p)->bool, run(game)->result text
+const EVENTS = [
+  {
+    title: '謎のボトル',
+    text: '床に、ラベルのないボトルが一本。中身はぼんやり光っている。',
+    choices: [
+      { label: '飲む', run: g => {
+        const r = Math.random();
+        if (r < 0.45) { const rel = g.rollRelic(['common', 'rare']); g.giveRelic(rel); return `うまい！ 体に力がみなぎる。<b>${rel.name}</b> を手に入れた。`; }
+        if (r < 0.75) { for (let i = 0; i < 3; i++) g.p.ess[pick(ESS_IDS)]++; return 'ほのかに甘い。エッセンスが3つ、体から滲み出た。'; }
+        if (g.p.hp > 1) { g.hurtPlayer(1, true); return 'ぐっ…ひどい味だ。ハートを1つ失った。'; }
+        g.p.coins = Math.floor(g.p.coins / 2); return 'ぐっ…ひどい味だ。気がつくと財布が半分軽くなっていた。';
+      } },
+      { label: '立ち去る', run: () => 'あやしいものには手を出さない。賢明だ。' },
+    ],
+  },
+  {
+    title: '酔っ払いの賭博師',
+    text: '「よう、一勝負どうだい？ コイン10枚で、勝てば25枚だ」',
+    choices: [
+      { label: '10枚賭ける', cond: g => g.p.coins >= 10, run: g => {
+        g.p.coins -= 10;
+        if (Math.random() < 0.5) { g.p.coins += 25; Audio.S.coin(); return '勝った！ コインを25枚受け取った。'; }
+        return '「ハッハ、今夜はついてねえな！」 コインは消えた。';
+      } },
+      { label: '有り金ぜんぶ賭ける', cond: g => g.p.coins >= 1, run: g => {
+        const c = g.p.coins;
+        if (Math.random() < 0.45) { g.p.coins += c * 2; return `大勝ち！ コインが ${c * 3} 枚になった。`; }
+        g.p.coins = 0; return '「残念！ 全部いただき」 財布が軽い…。';
+      } },
+      { label: '断る', run: () => '「ちぇっ、つまんねえの」' },
+    ],
+  },
+  {
+    title: '錬金の泉',
+    text: '赤く光る泉がある。「心をひとつ捧げよ。さらば力を与えん」と刻まれている。',
+    choices: [
+      { label: 'ハートを1つ捧げる', cond: g => g.p.s.maxHp > 1, run: g => {
+        g.p.s.maxHp -= 1; g.p.hp = Math.min(g.p.hp, g.p.s.maxHp);
+        const rel = g.rollRelic(['epic', 'legendary']); g.giveRelic(rel);
+        return `最大ハートが1減った。泉から <b>${rel.name}</b> が浮かび上がる。`;
+      } },
+      { label: '立ち去る', run: () => '泉は静かに光り続けている。' },
+    ],
+  },
+  {
+    title: '迷子のエッセンス',
+    text: '小さな雫たちが寄り添って震えている。どれか一色を連れて帰れそうだ。',
+    choices: ESS_IDS.map(k => ({ label: `${ESS[k].name}を2つ`, run: g => { g.p.ess[k] += 2; Audio.S.ess(); return `${ESS[k].name}のエッセンスが2つ、ついてきた。`; } })),
+  },
+  {
+    title: '酒樽の精霊',
+    text: '「おぬしの雫を3つくれれば、レリックをひとつ授けよう」',
+    choices: [
+      { label: '雫を3つ渡す', cond: g => ESS_IDS.reduce((a, k) => a + g.p.ess[k], 0) >= 3, run: g => {
+        let n = 3; while (n > 0) { const k = pick(ESS_IDS.filter(k => g.p.ess[k] > 0)); g.p.ess[k]--; n--; }
+        const rel = g.rollRelic(['rare', 'epic']); g.giveRelic(rel); return `精霊は満足げだ。<b>${rel.name}</b> を授かった。`;
+      } },
+      { label: '断る', run: () => '「ふむ、またの機会に」' },
+    ],
+  },
+];
+
+// helpers used everywhere
+function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+function rand(a, b) { return a + Math.random() * (b - a); }
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }

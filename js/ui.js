@@ -1,0 +1,242 @@
+// ---------- persistent records ----------
+const Save = (() => {
+  const KEY = 'neonShaker.v1';
+  let data = { found: [], best: 0, clears: 0, runs: 0, kills: 0 };
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) data = Object.assign(data, s); } catch (e) { /* storage unavailable */ }
+  return { data, write() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* ignore */ } } };
+})();
+
+// ---------- UI ----------
+const UI = (() => {
+  const $ = id => document.getElementById(id);
+  const hudEl = $('hud');
+  let sig = '', relicSig = '';
+  const dropHTML = k => `<i class="drop" style="background:${ESS[k].color};color:${ESS[k].color}"></i>`;
+  const heartSVG = (fill, c = '#ff4f7a') => `<svg class="heart" viewBox="0 0 20 18"><path d="M10 17C2 11 0 7.5 0 5A5 5 0 0 1 10 3a5 5 0 0 1 10 2c0 2.5-2 6-10 12z" fill="${fill ? c : '#0008'}" stroke="${c}" stroke-width="1.5"/></svg>`;
+
+  function hud(on) { hudEl.classList.toggle('hide', !on); }
+  function hudTick(p, floor, roomIdx, loop, boss) {
+    const s = [p.hp, p.s.maxHp, p.coins, ...ESS_IDS.map(k => p.ess[k]), ...ESS_IDS.map(k => p.el[k]), floor, roomIdx, loop].join(',');
+    if (s !== sig) {
+      sig = s;
+      let h = '';
+      if (p.s.maxHp > 12) h = heartSVG(true) + `<span class="hnum">${p.hp} / ${p.s.maxHp}</span>`;
+      else for (let i = 0; i < p.s.maxHp; i++) h += heartSVG(i < p.hp);
+      $('hearts').innerHTML = h;
+      $('coins').textContent = `¤ ${p.coins}`;
+      $('ess').innerHTML = ESS_IDS.map(k => `<span class="esc" style="color:${ESS[k].color}">${dropHTML(k)}${p.ess[k]}</span>`).join('');
+      $('floorLabel').textContent = `B${floor + 1}F ${FLOORS[floor].name}${loop ? ` +${loop}` : ''}　${roomIdx >= ROOMS_PER_FLOOR ? 'BOSS' : `部屋 ${roomIdx + 1}/${ROOMS_PER_FLOOR}`}`;
+      $('elems').innerHTML = ESS_IDS.filter(k => p.el[k] > 0).map(k => `<span class="el" style="color:${ESS[k].color}">${ESS[k].name} Lv${p.el[k]}</span>`).join('') +
+        Object.entries(p.rec).map(([id, n]) => { const r = RECIPES.find(x => x.id === id); return `<span class="el" style="color:#ffc83d">★${esc(r.name)}${n > 1 ? '×' + n : ''}</span>`; }).join('');
+    }
+    if (boss) $('bossFill').style.width = `${Math.max(0, boss.hp / boss.maxHp) * 100}%`;
+  }
+  function relics(p) {
+    const s = p.relics.join(',');
+    if (s === relicSig) return; relicSig = s;
+    const counts = {}; p.relics.forEach(id => counts[id] = (counts[id] || 0) + 1);
+    $('relicBar').innerHTML = Object.keys(counts).map(id => {
+      const r = RELIC_BY_ID[id], c = RARITY[r.r].color;
+      return `<span class="ricon" data-id="${id}" style="border-color:${c};color:${c}">${r.ic}${counts[id] > 1 ? `<sub style="font-size:.55em">${counts[id]}</sub>` : ''}</span>`;
+    }).join('');
+  }
+  // relic tooltip
+  const tip = $('tip');
+  document.addEventListener('mouseover', e => {
+    const t = e.target.closest('[data-id]');
+    if (!t) { tip.classList.add('hide'); return; }
+    const r = RELIC_BY_ID[t.dataset.id];
+    tip.innerHTML = `<b style="color:${RARITY[r.r].color}">${esc(r.name)}</b>${esc(r.desc)}`;
+    tip.classList.remove('hide');
+    const wr = $('wrap').getBoundingClientRect(), br = t.getBoundingClientRect();
+    tip.style.left = Math.min(wr.width - 310, br.left - wr.left) + 'px';
+    tip.style.top = (br.top - wr.top - 70) + 'px';
+  });
+
+  function bossBar(b) {
+    $('bossBar').classList.toggle('hide', !b);
+    if (b) { $('bossName').textContent = b.name; $('bossFill').style.width = '100%'; }
+  }
+  let bannerT = null;
+  function banner(main, sub = '', dur = 1.8) {
+    const el = $('banner');
+    el.innerHTML = `${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ''}`;
+    el.classList.add('on'); clearTimeout(bannerT);
+    bannerT = setTimeout(() => el.classList.remove('on'), dur * 1000);
+  }
+  function fade(on) { $('fade').classList.toggle('on', on); }
+  function flashHurt() { const f = $('fade'); f.style.background = '#ff2a55'; f.style.transition = 'none'; f.style.opacity = '0.35'; requestAnimationFrame(() => { f.style.transition = 'opacity .35s'; f.style.opacity = ''; setTimeout(() => (f.style.background = ''), 400); }); }
+
+  // ---------- modal ----------
+  function modal({ title, note = '', body = '', buttons = [], wide = false }) {
+    $('modal').classList.remove('hide');
+    $('mPanel').classList.toggle('wide', wide);
+    $('mTitle').textContent = title; $('mNote').textContent = note; $('mNote').classList.toggle('hide', !note);
+    $('mBody').innerHTML = body;
+    const bb = $('mBtns'); bb.innerHTML = '';
+    for (const b of buttons) {
+      const el = document.createElement('button'); el.textContent = b.label; if (b.cls) el.className = b.cls; if (b.disabled) el.disabled = true;
+      el.onclick = b.fn; bb.appendChild(el);
+    }
+    const first = bb.querySelector('button:not(:disabled)'); if (first) first.focus();
+  }
+  function close() { $('modal').classList.add('hide'); }
+
+  function relicCard(r, extra = '') {
+    const c = RARITY[r.r].color;
+    return `<div class="ic" style="border-color:${c};color:${c}">${r.ic}</div><div class="nm">${esc(r.name)}</div><div class="rr" style="color:${c}">${RARITY[r.r].name}</div><div class="ds">${esc(r.desc)}</div>${extra}`;
+  }
+  function relicChoice(list, title, cb) {
+    modal({ title, note: 'カードをクリックして選ぶ。同じレリックは重ねがけできる。', body: `<div class="cards">${list.map((r, i) => `<button class="card" data-i="${i}" style="--c:${RARITY[r.r].color}88;border-color:${RARITY[r.r].color}66">${relicCard(r)}</button>`).join('')}</div>`,
+      buttons: [{ label: '選ばない（コイン+10）', fn: () => cb(null) }] });
+    $('mBody').querySelectorAll('.card').forEach(el => el.onclick = () => cb(list[+el.dataset.i]));
+  }
+  function shop(items, p, buy, leave) {
+    const body = `<div class="cards">${items.map((it, i) => {
+      let inner;
+      if (it.kind === 'relic') inner = relicCard(it.rel);
+      else if (it.kind === 'heart') inner = `<div class="ic" style="border-color:#ff4f7a;color:#ff4f7a">♥</div><div class="nm">ハート回復</div><div class="ds">ハートを1つ回復する（何度でも）</div>`;
+      else if (it.kind === 'maxhp') inner = `<div class="ic" style="border-color:#ff4f7a;color:#ff4f7a">♡</div><div class="nm">特大グラス</div><div class="ds">最大ハート+1、1回復</div>`;
+      else inner = `<div class="ic" style="border-color:${ESS[it.ess].color};color:${ESS[it.ess].color}">${dropHTML(it.ess)}</div><div class="nm">${ESS[it.ess].name}のエッセンス×2</div><div class="ds">${esc(ESS[it.ess].desc)}</div>`;
+      const can = !it.sold && p.coins >= it.price;
+      return `<button class="card${it.sold ? ' sold' : ''}" data-i="${i}" ${can ? '' : 'aria-disabled="true"'}>${inner}<div class="pr">${it.sold ? '売り切れ' : `¤ ${it.price}`}</div></button>`;
+    }).join('')}</div>`;
+    modal({ title: 'ショップ「よろず酒屋」', note: `所持コイン ¤ ${p.coins}　/　ハート ${p.hp}/${p.s.maxHp}`, body, wide: true, buttons: [{ label: '店を出る', cls: 'go', fn: leave }] });
+    $('mBody').querySelectorAll('.card').forEach(el => el.onclick = () => buy(items[+el.dataset.i]));
+  }
+
+  function statsHTML(p) {
+    const st = Game.st, R = Game.R;
+    const rows = [
+      ['ダメージ', st.dmg().toFixed(1)], ['連射/秒', st.rate().toFixed(2)], ['弾数', st.count() + (p.s.backShot ? ` (+後方${p.s.backShot})` : '')],
+      ['会心率', Math.round(st.crit() * 100) + '%'], ['会心倍率', '×' + p.s.critMul.toFixed(1)], ['貫通', st.pierce()], ['跳弾', p.s.bounce],
+      ['追尾', st.homing().toFixed(1)], ['弾速', Math.round(st.speed())], ['射程', p.s.range.toFixed(2) + '秒'], ['移動', Math.round(p.s.speed)], ['ダッシュ間隔', st.dashCd().toFixed(2) + '秒'],
+    ];
+    return `<div class="statList">${rows.map(r => `<div><span>${r[0]}</span>　<b>${r[1]}</b></div>`).join('')}</div>`;
+  }
+  function buildView(p) {
+    const counts = {}; p.relics.forEach(id => counts[id] = (counts[id] || 0) + 1);
+    const rel = Object.keys(counts).map(id => { const r = RELIC_BY_ID[id], c = RARITY[r.r].color; return `<span class="ricon" data-id="${id}" style="border-color:${c};color:${c};width:36px;height:36px;font-size:18px">${r.ic}</span>`; }).join('') || '<span class="note">まだない</span>';
+    const el = ESS_IDS.map(k => `<div><span style="color:${ESS[k].color}">${ESS[k].name}（${ESS[k].full}）</span>　<b>Lv${p.el[k]}</b></div>`).join('');
+    const rec = Object.entries(p.rec).map(([id, n]) => { const r = RECIPES.find(x => x.id === id); return `<div class="mixRow"><b>★${esc(r.name)}${n > 1 ? ' ×' + n : ''}</b>　${esc(r.desc)}</div>`; }).join('') || '<span class="note">名作レシピはまだない</span>';
+    return `<div class="sec">ステータス</div>${statsHTML(p)}<div class="sec">属性レベル</div><div class="statList">${el}</div><div class="sec">名作カクテル</div><div style="display:flex;flex-direction:column;gap:6px">${rec}</div><div class="sec">レリック（マウスで説明）</div><div class="relicList">${rel}</div>
+      <p class="note">WASD 移動 / マウス 照準 / 左クリック 射撃 / Space・右クリック ダッシュ / F オート射撃 / M 音</p>`;
+  }
+  function runSummary(p, t, floor, loop) {
+    const m = Math.floor(t / 60), s = Math.floor(t % 60);
+    return `<div class="statList"><div><span>到達</span>　<b>B${floor + 1}F${loop ? ` +${loop}` : ''}</b></div><div><span>撃破数</span>　<b>${p.kills}</b></div><div><span>プレイ時間</span>　<b>${m}分${s}秒</b></div><div><span>作ったカクテル</span>　<b>${p.mixes.length}杯</b></div></div>${buildView(p)}`;
+  }
+
+  // ---------- title / book ----------
+  function showTitle() {
+    ['how', 'book', 'bar', 'modal'].forEach(id => $(id).classList.add('hide'));
+    $('title').classList.remove('hide');
+    const d = Save.data;
+    $('records').innerHTML = d.runs ? `最高到達 B${((d.best - 1) % 4) + 1}F${d.best > 4 ? ` +${Math.floor((d.best - 1) / 4)}` : ''}　/　クリア ${d.clears}回　/　発見レシピ ${d.found.length}/${RECIPES.length}　/　挑戦 ${d.runs}回` : '最初の一杯をどうぞ。';
+  }
+  let bookBack = null;
+  function showBook(back) {
+    bookBack = back;
+    $('book').classList.remove('hide');
+    const f = Save.data.found;
+    $('bookCount').textContent = `発見 ${f.length} / ${RECIPES.length}　　見つけていないレシピにはヒントが表示される。`;
+    $('bookList').innerHTML = RECIPES.map(r => {
+      const got = f.includes(r.id);
+      const ing = got ? r.ing.map(dropHTML).join('') : r.ing.map((k, i) => i === 0 ? dropHTML(k) : '<i class="qdrop"></i>').join('');
+      return `<div class="rec${got ? '' : ' un'}"><div class="nm">${got ? '★ ' + esc(r.name) : '？？？'}</div><div class="ing">${ing}</div><div class="ds">${got ? esc(r.desc) : 'ヒント：' + esc(r.hint)}</div></div>`;
+    }).join('');
+  }
+
+  // ---------- bar ----------
+  const barCv = $('barCv');
+  let barOpen = false, lines = [], li = 0, typing = null, slots = [], onLeave = null, mood = '';
+  function barLoop() {
+    if (!barOpen) return;
+    Draw.bartender(barCv, performance.now() / 1000, mood);
+    requestAnimationFrame(barLoop);
+  }
+  function say(text) {
+    clearInterval(typing);
+    const el = $('dText'); el.textContent = ''; let i = 0;
+    typing = setInterval(() => { el.textContent = text.slice(0, ++i); if (i % 2 === 0) Audio.S.click && i % 6 === 0 && Audio.S.click(); if (i >= text.length) { clearInterval(typing); typing = null; } }, 22);
+  }
+  $('dialog').onclick = () => {
+    if (typing) { clearInterval(typing); typing = null; $('dText').textContent = lines[li]; return; }
+    if (li < lines.length - 1) { li++; say(lines[li]); }
+    else $('dNext').style.visibility = 'hidden';
+  };
+  function openBar(key, leave, ending = false) {
+    const p = Game.p;
+    Game.mode = 'bar';
+    UI.hud(false); bossBar(null);
+    lines = STORY[key]; li = 0; slots = []; onLeave = leave; mood = ending ? 'smile' : '';
+    $('bar').classList.remove('hide'); $('dNext').style.visibility = '';
+    $('mixed').innerHTML = '';
+    $('bNext').textContent = ending ? '乾杯する' : (key === 'intro' || key === 'loop' ? 'ダンジョンへ降りる' : '次のフロアへ');
+    say(lines[0]);
+    renderMix();
+    Audio.music(4);
+    if (!barOpen) { barOpen = true; barLoop(); }
+  }
+  function renderMix() {
+    const p = Game.p;
+    const avail = k => p.ess[k] - slots.filter(s => s === k).length;
+    $('essPick').innerHTML = ESS_IDS.map(k => `<button data-k="${k}" ${avail(k) > 0 && slots.length < 3 ? '' : 'disabled'} style="border-color:${ESS[k].color}55">${dropHTML(k)}<span style="color:${ESS[k].color}">${ESS[k].name}</span> ×${avail(k)}</button>`).join('');
+    $('essPick').querySelectorAll('button').forEach(b => {
+      b.onclick = () => { slots.push(b.dataset.k); Audio.S.ess(); renderMix(); };
+      b.onmouseenter = () => { $('preview').innerHTML = `<span style="color:${ESS[b.dataset.k].color}">${ESS[b.dataset.k].name}（${ESS[b.dataset.k].full}）</span>：${esc(ESS[b.dataset.k].desc)}`; };
+    });
+    const sl = document.querySelectorAll('#slots .slot');
+    sl.forEach((el, i) => { const k = slots[i]; el.className = 'slot' + (k ? ' f' : ''); el.style.borderColor = k ? ESS[k].color : ''; el.innerHTML = k ? `<span style="color:${ESS[k].color};font-size:22px">${ESS[k].name}</span>` : ''; el.onclick = () => { if (k) { slots.splice(i, 1); renderMix(); } }; });
+    const total = ESS_IDS.reduce((a, k) => a + p.ess[k], 0);
+    let pv = '';
+    if (slots.length === 3) {
+      const r = RECIPE_BY_KEY[recipeKey(slots)];
+      const inc = ESS_IDS.filter(k => slots.includes(k)).map(k => `${ESS[k].name}+${slots.filter(s => s === k).length}`).join('　');
+      if (r && Save.data.found.includes(r.id)) pv = `<span class="rc">★${esc(r.name)}</span>：${esc(r.desc)}<br>属性 ${inc}`;
+      else if (r) pv = `<span class="rc">✦ 何かとんでもないものができそうな予感…</span><br>属性 ${inc}`;
+      else pv = `ハウス・カクテル（名作ではない）<br>属性 ${inc}`;
+    } else pv = total < 3 && slots.length === 0 ? '雫が3つ以上ないとシェイクできない。ダンジョンで集めよう。' : `あと ${3 - slots.length} 滴えらぶ。`;
+    $('preview').innerHTML = pv;
+    $('bShake').disabled = slots.length !== 3;
+    $('bClear').disabled = slots.length === 0;
+  }
+  $('bClear').onclick = () => { slots = []; renderMix(); };
+  $('bShake').onclick = () => {
+    const p = Game.p; if (slots.length !== 3) return;
+    const mix = slots.slice(); slots = [];
+    $('bShake').disabled = true;
+    const glass = $('slots'); glass.classList.remove('shaking'); void glass.offsetWidth; glass.classList.add('shaking');
+    Audio.S.shake();
+    setTimeout(() => {
+      mix.forEach(k => { p.ess[k]--; p.el[k]++; });
+      const r = RECIPE_BY_KEY[recipeKey(mix)];
+      let row;
+      if (r) {
+        p.rec[r.id] = (p.rec[r.id] || 0) + 1;
+        const isNew = !Save.data.found.includes(r.id);
+        if (isNew) { Save.data.found.push(r.id); Save.write(); }
+        Audio.S.recipe(); mood = 'smile'; setTimeout(() => (mood = ''), 2500);
+        row = `<div class="mixRow"><b>${isNew ? 'NEW! ' : ''}★${esc(r.name)}</b>${p.rec[r.id] > 1 ? `（×${p.rec[r.id]} 効果が重なる）` : ''}<br>${esc(r.desc)}</div>`;
+        $('dText').textContent = isNew ? `…ほう、「${r.name}」か。いい舌をしてるじゃないか。` : `「${r.name}」をもう一杯。効き目は重なるよ。`;
+      } else {
+        Audio.S.relic();
+        row = `<div class="mixRow">ハウス・カクテル　${mix.map(k => `<span style="color:${ESS[k].color}">${ESS[k].name}</span>`).join('・')}　→ 属性レベルが上がった</div>`;
+      }
+      p.mixes.push(mix);
+      $('mixed').insertAdjacentHTML('afterbegin', row);
+      renderMix();
+    }, 550);
+  };
+  $('bNext').onclick = () => {
+    barOpen = false; $('bar').classList.add('hide');
+    UI.hud(true); UI.relics(Game.p);
+    const f = onLeave; onLeave = null; f && f();
+  };
+  $('bBook2').onclick = () => showBook('bar');
+  $('bBook').onclick = () => showBook('title');
+  $('bHow').onclick = () => $('how').classList.remove('hide');
+  document.querySelectorAll('.back').forEach(b => b.onclick = () => { b.closest('.ov').classList.add('hide'); });
+
+  return { hud, hudTick, relics, bossBar, banner, fade, flashHurt, modal, close, relicChoice, shop, buildView, runSummary, showTitle, showBook, openBar };
+})();

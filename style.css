@@ -25,6 +25,12 @@ button.go:hover{background:linear-gradient(180deg,#56ecfa,#1a9bd0)}
 .back{margin-top:14px}
 
 /* title */
+#how,#book{z-index:7}
+#bar.field .barLeft{display:none}
+#bar.field .barGrid{grid-template-columns:minmax(0,600px);justify-content:center}
+.diffs{display:grid;gap:10px}
+.diffs .card{flex-direction:row;align-items:center;gap:14px}
+.diffs .card .nm{font-size:18px}
 #title{background:radial-gradient(ellipse at 50% 40%,#2a0f3add,#07060df0 75%)}
 .titleBox{text-align:center;max-width:720px}
 .titleBox h1{margin:0;font:400 clamp(44px,9cqw,104px)/1 "DotGothic16",monospace;letter-spacing:.04em;color:#fff;text-shadow:0 0 8px var(--pink),0 0 24px var(--pink),0 0 60px #ff3d9a99;animation:flick 4s infinite}

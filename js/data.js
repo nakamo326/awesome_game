@@ -67,11 +67,42 @@ const RELICS = [
   { id: 'gatling', r: 'epic', ic: '≋', name: 'ガトリング・シェイカー', desc: '連射×1.7、弾が少しブレる', apply: p => { p.s.rateMul *= 1.7; p.s.inacc += 0.12; } },
   { id: 'ghostice', r: 'epic', ic: '◇', name: '幽霊のアイスキューブ', desc: '被弾した直後の無敵時間が2倍、被弾時に周囲の敵弾を消す', apply: p => { p.s.invMul *= 2; p.s.clearOnHit = 1; } },
 
+  { id: 'tube', r: 'rare', ic: '≡', name: '試験管', desc: '化学反応のダメージ+50%', apply: p => p.s.reactMul *= 1.5 },
+  { id: 'syrup', r: 'rare', ic: '≈', name: '虹色のシロップ', desc: '命中時、50%でランダムな属性（Lv1相当）を追加で付ける。1色ビルドでも反応が起きる', apply: p => p.s.syrup += 1 },
+  { id: 'glove', r: 'epic', ic: 'Ψ', name: '錬金術師の手袋', desc: '同じ敵に化学反応が起きる間隔が半分になる', apply: p => p.s.reactCd *= 0.5 },
+
   { id: 'bottle', r: 'legendary', ic: '∞', name: '無限のボトル', desc: '10発ごとに16方向へ弾の輪を放つ', apply: p => p.s.ringEvery = p.s.ringEvery ? Math.max(4, p.s.ringEvery - 3) : 10 },
   { id: 'tie', r: 'legendary', ic: '⋈', name: 'マスターの蝶ネクタイ', desc: 'ダメージ・連射・移動・射程すべて+20%、ハート+1', apply: p => { p.s.dmgMul *= 1.2; p.s.rateMul *= 1.2; p.s.speed *= 1.2; p.s.range *= 1.2; p.s.maxHp += 1; p.hp += 1; } },
   { id: 'moonliq', r: 'legendary', ic: '☾', name: '月光のリキュール', desc: '弾が飛びながら2つに分裂していく', apply: p => p.s.fractal += 1 },
   { id: 'holeoli', r: 'legendary', ic: '◍', name: '事象の地平オリーブ', desc: '虚Lv+3、弾の追尾がさらに強くなる', apply: p => { p.el.void += 3; p.s.homing += 2; } },
 ];
+// Elemental reactions: two different elements meeting on one enemy.
+const REACTIONS = [
+  { id: 'steam', ing: ['fire', 'ice'], name: '蒸気爆発', color: '#f4f4ff', desc: '周囲の敵を巻きこむ大爆発' },
+  { id: 'overload', ing: ['fire', 'volt'], name: '過負荷', color: '#ff9a3d', desc: '周りの敵を吹き飛ばし、しびれさせる' },
+  { id: 'ignite', ing: ['fire', 'venom'], name: '引火', color: '#c6ff3d', desc: '重なった毒を一気に燃やし、炎が周りへ広がる' },
+  { id: 'supercon', ing: ['ice', 'volt'], name: '超電導', color: '#9ef6ff', desc: '近くの敵4体へ連鎖し、まとめて凍らせる' },
+  { id: 'brittle', ing: ['ice', 'venom'], name: '凍毒', color: '#7dffd0', desc: '敵がもろくなり、4秒間 被ダメージ+40%' },
+  { id: 'corrode', ing: ['venom', 'volt'], name: '腐食電流', color: '#d8ff4a', desc: '毒の重なりに応じた電撃が近くの敵へ飛び、毒を移す' },
+  { id: 'singular', ing: ['void', '*'], name: '特異点', color: '#c070ff', desc: '虚と他の属性で、敵の位置に小さなブラックホールが生まれる' },
+];
+function reactionFor(a, b) {
+  if (a === 'void' || b === 'void') return REACTIONS[6];
+  const k = recipeKey([a, b]);
+  return REACTIONS.find(r => r.ing.length === 2 && recipeKey(r.ing) === k);
+}
+
+const DIFFS = {
+  soft:     { id: 'soft', name: 'ソフトドリンク', sub: 'やさしい', desc: '前のバージョンと同じくらい。気軽に遊びたいときに。', hp: 0.9, dens: 0.9, bspd: 0.92, fire: 0.85, spd: 1, inv: 1.0, boss: 0.9, startHp: 6, heart: 0.03, bossHeal: 2, elite: 0.25 },
+  rock:     { id: 'rock', name: 'オン・ザ・ロック', sub: 'ふつう（おすすめ）', desc: '敵が多く、硬く、よく撃ってくる。回復は控えめ。', hp: 1.45, dens: 1.3, bspd: 1.15, fire: 1.3, spd: 1.1, inv: 0.75, boss: 1.6, startHp: 6, heart: 0.015, bossHeal: 1, elite: 0.45 },
+  straight: { id: 'straight', name: 'ストレート', sub: 'むずかしい', desc: 'ハート5つで始まる。弾幕も速い。腕に覚えがあるなら。', hp: 1.9, dens: 1.55, bspd: 1.3, fire: 1.55, spd: 1.18, inv: 0.65, boss: 2.1, startHp: 5, heart: 0.008, bossHeal: 1, elite: 0.65 },
+};
+const AFFIXES = {
+  hasty:    { name: '俊足', color: '#38f0ff' },
+  barrage:  { name: '散弾', color: '#ff9f4a' },
+  volatile: { name: '自爆', color: '#ff3d55' },
+};
+
 const RELIC_BY_ID = Object.fromEntries(RELICS.map(r => [r.id, r]));
 
 // Enemy archetypes. cost is used for wave budgeting.

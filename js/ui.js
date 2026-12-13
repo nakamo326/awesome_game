@@ -1,7 +1,7 @@
 // ---------- persistent records ----------
 const Save = (() => {
   const KEY = 'neonShaker.v1';
-  let data = { found: [], best: 0, clears: 0, runs: 0, kills: 0 };
+  let data = { found: [], reacts: [], best: 0, clears: 0, runs: 0, kills: 0, clearsBy: {} };
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) data = Object.assign(data, s); } catch (e) { /* storage unavailable */ }
   return { data, write() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* ignore */ } } };
 })();
@@ -14,6 +14,8 @@ const UI = (() => {
   const dropHTML = k => `<i class="drop" style="background:${ESS[k].color};color:${ESS[k].color}"></i>`;
   const heartSVG = (fill, c = '#ff4f7a') => `<svg class="heart" viewBox="0 0 20 18"><path d="M10 17C2 11 0 7.5 0 5A5 5 0 0 1 10 3a5 5 0 0 1 10 2c0 2.5-2 6-10 12z" fill="${fill ? c : '#0008'}" stroke="${c}" stroke-width="1.5"/></svg>`;
 
+  const overlays = ['modal', 'bar', 'book', 'how', 'title'];
+  function blocking() { return overlays.some(id => !$(id).classList.contains('hide')); }
   function hud(on) { hudEl.classList.toggle('hide', !on); }
   function hudTick(p, floor, roomIdx, loop, boss) {
     const s = [p.hp, p.s.maxHp, p.coins, ...ESS_IDS.map(k => p.ess[k]), ...ESS_IDS.map(k => p.el[k]), floor, roomIdx, loop].join(',');
@@ -124,7 +126,7 @@ const UI = (() => {
   }
   function runSummary(p, t, floor, loop) {
     const m = Math.floor(t / 60), s = Math.floor(t % 60);
-    return `<div class="statList"><div><span>到達</span>　<b>B${floor + 1}F${loop ? ` +${loop}` : ''}</b></div><div><span>撃破数</span>　<b>${p.kills}</b></div><div><span>プレイ時間</span>　<b>${m}分${s}秒</b></div><div><span>作ったカクテル</span>　<b>${p.mixes.length}杯</b></div></div>${buildView(p)}`;
+    return `<div class="statList"><div><span>到達</span>　<b>B${floor + 1}F${loop ? ` +${loop}` : ''}</b></div><div><span>撃破数</span>　<b>${p.kills}</b></div><div><span>プレイ時間</span>　<b>${m}分${s}秒</b></div><div><span>作ったカクテル</span>　<b>${p.mixes.length}杯</b></div><div><span>化学反応</span>　<b>${Object.values(p.reacts).reduce((a, b) => a + b, 0)}回</b></div><div><span>難易度</span>　<b>${esc(Game.diff.name)}</b></div></div>${buildView(p)}`;
   }
 
   // ---------- title / book ----------
@@ -132,18 +134,24 @@ const UI = (() => {
     ['how', 'book', 'bar', 'modal'].forEach(id => $(id).classList.add('hide'));
     $('title').classList.remove('hide');
     const d = Save.data;
-    $('records').innerHTML = d.runs ? `最高到達 B${((d.best - 1) % 4) + 1}F${d.best > 4 ? ` +${Math.floor((d.best - 1) / 4)}` : ''}　/　クリア ${d.clears}回　/　発見レシピ ${d.found.length}/${RECIPES.length}　/　挑戦 ${d.runs}回` : '最初の一杯をどうぞ。';
+    const cb = Object.entries(d.clearsBy || {}).filter(([, n]) => n).map(([k, n]) => `${DIFFS[k].name} ${n}回`).join('・');
+    $('records').innerHTML = d.runs ? `${cb ? 'クリア：' + cb + '<br>' : ''}最高到達 B${((d.best - 1) % 4) + 1}F${d.best > 4 ? ` +${Math.floor((d.best - 1) / 4)}` : ''}　/　クリア ${d.clears}回　/　発見レシピ ${d.found.length}/${RECIPES.length}　/　挑戦 ${d.runs}回` : '最初の一杯をどうぞ。';
   }
   let bookBack = null;
   function showBook(back) {
     bookBack = back;
     $('book').classList.remove('hide');
     const f = Save.data.found;
-    $('bookCount').textContent = `発見 ${f.length} / ${RECIPES.length}　　見つけていないレシピにはヒントが表示される。`;
+    $('bookCount').textContent = `名作レシピ 発見 ${f.length} / ${RECIPES.length}　　見つけていないレシピにはヒントが表示される。違う属性が同じ敵に重なると化学反応が起きる。`;
     $('bookList').innerHTML = RECIPES.map(r => {
       const got = f.includes(r.id);
       const ing = got ? r.ing.map(dropHTML).join('') : r.ing.map((k, i) => i === 0 ? dropHTML(k) : '<i class="qdrop"></i>').join('');
       return `<div class="rec${got ? '' : ' un'}"><div class="nm">${got ? '★ ' + esc(r.name) : '？？？'}</div><div class="ing">${ing}</div><div class="ds">${got ? esc(r.desc) : 'ヒント：' + esc(r.hint)}</div></div>`;
+    }).join('') + `<div class="sec" style="grid-column:1/-1">化学反応（${Save.data.reacts.length} / ${REACTIONS.length} 発見）</div>` +
+    REACTIONS.map(r => {
+      const got = Save.data.reacts.includes(r.id);
+      const ing = r.ing.map(k => k === '*' ? '<i class="qdrop"></i>' : dropHTML(k)).join('<span>＋</span>');
+      return `<div class="rec${got ? '' : ' un'}"><div class="nm" style="color:${got ? r.color : ''}">${got ? esc(r.name) : '？？？'}</div><div class="ing">${ing}</div><div class="ds">${esc(r.desc)}</div></div>`;
     }).join('');
   }
 
@@ -165,16 +173,20 @@ const UI = (() => {
     if (li < lines.length - 1) { li++; say(lines[li]); }
     else $('dNext').style.visibility = 'hidden';
   };
-  function openBar(key, leave, ending = false) {
-    const p = Game.p;
+  let fieldMode = false;
+  function openBar(key, leave, ending = false, field = false) {
     Game.mode = 'bar';
-    UI.hud(false); bossBar(null);
-    lines = STORY[key]; li = 0; slots = []; onLeave = leave; mood = ending ? 'smile' : '';
+    fieldMode = field;
+    $('book').classList.add('hide');
+    $('bar').classList.toggle('field', field);
+    if (!field) { UI.hud(false); bossBar(null); }
+    slots = []; onLeave = leave; mood = ending ? 'smile' : '';
     $('bar').classList.remove('hide'); $('dNext').style.visibility = '';
     $('mixed').innerHTML = '';
-    $('bNext').textContent = ending ? '乾杯する' : (key === 'intro' || key === 'loop' ? 'ダンジョンへ降りる' : '次のフロアへ');
-    say(lines[0]);
+    $('bNext').textContent = field ? '戦闘に戻る' : ending ? '乾杯する' : (key === 'intro' || key === 'loop' ? 'ダンジョンへ降りる' : '次のフロアへ');
     renderMix();
+    if (field) { Audio.S.click(); return; }
+    lines = STORY[key]; li = 0; say(lines[0]);
     Audio.music(4);
     if (!barOpen) { barOpen = true; barLoop(); }
   }
@@ -218,7 +230,7 @@ const UI = (() => {
         if (isNew) { Save.data.found.push(r.id); Save.write(); }
         Audio.S.recipe(); mood = 'smile'; setTimeout(() => (mood = ''), 2500);
         row = `<div class="mixRow"><b>${isNew ? 'NEW! ' : ''}★${esc(r.name)}</b>${p.rec[r.id] > 1 ? `（×${p.rec[r.id]} 効果が重なる）` : ''}<br>${esc(r.desc)}</div>`;
-        $('dText').textContent = isNew ? `…ほう、「${r.name}」か。いい舌をしてるじゃないか。` : `「${r.name}」をもう一杯。効き目は重なるよ。`;
+        if (!fieldMode) $('dText').textContent = isNew ? `…ほう、「${r.name}」か。いい舌をしてるじゃないか。` : `「${r.name}」をもう一杯。効き目は重なるよ。`;
       } else {
         Audio.S.relic();
         row = `<div class="mixRow">ハウス・カクテル　${mix.map(k => `<span style="color:${ESS[k].color}">${ESS[k].name}</span>`).join('・')}　→ 属性レベルが上がった</div>`;
@@ -229,7 +241,8 @@ const UI = (() => {
     }, 550);
   };
   $('bNext').onclick = () => {
-    barOpen = false; $('bar').classList.add('hide');
+    barOpen = false; $('bar').classList.add('hide'); $('book').classList.add('hide');
+    fieldMode = false;
     UI.hud(true); UI.relics(Game.p);
     const f = onLeave; onLeave = null; f && f();
   };
@@ -238,5 +251,5 @@ const UI = (() => {
   $('bHow').onclick = () => $('how').classList.remove('hide');
   document.querySelectorAll('.back').forEach(b => b.onclick = () => { b.closest('.ov').classList.add('hide'); });
 
-  return { hud, hudTick, relics, bossBar, banner, fade, flashHurt, modal, close, relicChoice, shop, buildView, runSummary, showTitle, showBook, openBar };
+  return { blocking, hud, hudTick, relics, bossBar, banner, fade, flashHurt, modal, close, relicChoice, shop, buildView, runSummary, showTitle, showBook, openBar };
 })();

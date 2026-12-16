@@ -1258,6 +1258,7 @@ const Game = (() => {
     { id: 'barrel', text: '赤い樽は撃つと爆発する。敵を巻き込もう（近くにいると自分も痛い）', pad: null, when: () => room.pillars.some(o => o.barrel) && room.t > 1.5 },
     { id: 'ice', text: '氷の床では自分は滑って速くなり、敵は凍えて遅くなる（氷の反応も起きる）', pad: null, when: () => (room.haz || []).some(h => h.k === 'ice') && room.t > 1.5 },
     { id: 'coil', text: '黄色い線が光ったら、テスラコイルの放電が来る。敵もしびれる', pad: null, when: () => (room.haz || []).some(h => h.k === 'coil') && room.t > 1.2 },
+    { id: 'happy', text: 'ハッピーアワー！ 時間いっぱい客（敵）が湧きつづける。倒した数だけ最後のご祝儀が増える', pad: null, when: () => room.happy > 0 && room.t > 1 },
     { id: 'react', text: '違う属性を重ねると「化学反応」！ 敵のまわりの色つきリングが目印', pad: null, when: () => ESS_IDS.filter(k => p.el[k] > 0).length >= 2 && room.state === 'fight' },
   ];
   let tutT = 0;

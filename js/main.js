@@ -8,7 +8,8 @@
     $('hLv').textContent = heat ? `ラストコール Lv${heat}` : 'ラストコールなし';
     $('hList').innerHTML = heat ? HEAT.slice(0, heat).map((h, i) => `<b>${i + 1}.${esc(h.name)}</b> ${esc(h.desc)}`).join('　') + `<br><span style="color:#ffc83d">チップ +${heat * 15}%</span>` : '縛りを足すほど、もらえるチップが増える。';
   };
-  $('bStart').onclick = () => { if (Save.data.ckpt && !confirm('中断中の挑戦があります。新しく始めると、その続きは消えます。よろしいですか？')) return; openDiff(); };
+  const ckAsk = (go) => { if (!Save.data.ckpt) return go(); $('title').classList.add('hide'); UI.ask('中断中の挑戦があります', '新しく始めると、その続きは消えます。よろしいですか？', () => { UI.close(); go(); }, () => { UI.close(); UI.showTitle(); }, '新しく始める'); };
+  $('bStart').onclick = () => ckAsk(openDiff);
   function openDiff() {
     Audio.init(); Audio.S.click();
     const hm = Save.data.heatMax || 0;
@@ -31,11 +32,11 @@
     const rock = document.querySelector('.diffs .card[data-d=rock]'); if (rock) rock.focus();
   }
   $('bCont').onclick = () => { Audio.init(); Audio.S.click(); $('title').classList.add('hide'); Game.resume(); };
-  $('bDaily').onclick = () => {
-    if (Save.data.ckpt && !confirm('中断中の挑戦があります。本日のスペシャルを始めると、その続きは消えます。よろしいですか？')) return;
+  $('bDaily').onclick = () => ckAsk(openDaily);
+  function openDaily() {
     Audio.init(); Audio.S.click();
     $('title').classList.add('hide');
     UI.dailyView(sp => { UI.close(); Game.newRun('rock', sp.char, { daily: sp }); }, () => { UI.close(); UI.showTitle(); });
-  };
+  }
   window.addEventListener('pointerdown', () => { if (Game.mode === 'title') { Audio.init(); Audio.music(4); } }, { once: true });
 }

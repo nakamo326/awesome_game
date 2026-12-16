@@ -985,7 +985,7 @@ const Game = (() => {
     if (mode !== 'play') return;
     mode = 'modal';
     UI.modal({ title: '一時停止', note: `中断すると、次はこのフロア（B${floor + 1}F）の最初から再開できる。`, body: UI.buildView(p), wide: true,
-      buttons: [{ label: '再開', cls: 'go', fn: () => { UI.close(); mode = 'play'; } }, { label: '設定', fn: () => UI.settings(() => { mode = 'play'; pause(); }) }, { label: '中断してタイトルへ', fn: () => { UI.close(); toTitle(); } }, { label: 'あきらめる', fn: () => { if (!confirm('この挑戦をあきらめますか？')) return; UI.close(); recordRun(false); clearCkpt(); toTitle(); } }] });
+      buttons: [{ label: '再開', cls: 'go', fn: () => { UI.close(); mode = 'play'; } }, { label: '設定', fn: () => UI.settings(() => { mode = 'play'; pause(); }) }, { label: '中断してタイトルへ', fn: () => { UI.close(); toTitle(); } }, { label: 'あきらめる', fn: () => UI.ask('あきらめる', 'この挑戦をあきらめて、タイトルに戻りますか？（中断データも消える）', () => { UI.close(); recordRun(false); clearCkpt(); toTitle(); }, () => { mode = 'play'; pause(); }, 'あきらめる') }] });
   }
 
   // ---------- tutorial (first runs) ----------

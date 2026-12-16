@@ -4,7 +4,9 @@ const Save = (() => {
   let data = { found: [], reacts: [], best: 0, clears: 0, runs: 0, kills: 0, clearsBy: {}, settings: {}, tips: 0, tipsTotal: 0, perks: {}, chars: { mina: true }, ach: {}, stats: {} };
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) data = Object.assign(data, s); } catch (e) { /* storage unavailable */ }
   data.settings = Object.assign({ bgm: 0.6, sfx: 0.8, shake: 1, nums: true, auto: false, glyph: true }, data.settings);
-  return { data, write() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* ignore */ } } };
+  const fresh = () => ({ found: [], reacts: [], best: 0, clears: 0, runs: 0, kills: 0, clearsBy: {}, settings: { bgm: 0.6, sfx: 0.8, shake: 1, nums: true, auto: false, glyph: true }, tips: 0, tipsTotal: 0, perks: {}, chars: { mina: true }, ach: {}, stats: {} });
+  return { data, write() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* ignore */ } },
+    reset() { for (const k of Object.keys(data)) delete data[k]; Object.assign(data, fresh()); this.write(); } };
 })();
 
 // ---------- achievements ----------
@@ -43,6 +45,10 @@ const UI = (() => {
   function hint(text, dur = 5) {
     const el = $('hint'); el.textContent = text; el.classList.add('on'); clearTimeout(hintT);
     hintT = setTimeout(() => el.classList.remove('on'), dur * 1000);
+  }
+  function ask(title, text, yes, no, yesLabel = 'はい') {
+    modal({ title, note: text, buttons: [{ label: yesLabel, cls: 'big', fn: yes }, { label: 'やめる', cls: 'go', fn: no }] });
+    const b = $('mBtns').querySelector('.go'); if (b) b.focus();
   }
   function achList(back) {
     const got = ACHS.filter(a => Save.data.ach[a.id]).length;
@@ -224,7 +230,7 @@ const UI = (() => {
     modal({ title: '設定', note: '変更はすぐに反映され、このブラウザに保存される。',
       body: row('sBgm', 'BGM', st.bgm) + row('sSfx', '効果音', st.sfx) + row('sShake', '画面の揺れ', st.shake) + chk('sNums', 'ダメージ数字を表示', st.nums) + chk('sAuto', 'オート射撃を最初からON', st.auto) + chk('sGlyph', '属性を記号でも表示（▲◆ϟ●✦）', st.glyph) +
         `<p class="note">ゲームパッド：左スティック 移動／右スティック 照準と射撃／A・LB ダッシュ／X シェイカー／Start 一時停止。メニューは十字キーで選んで A で決定。</p>`,
-      buttons: [{ label: 'もどる', cls: 'go', fn: back }, { label: 'フルスクリーン', fn: () => { const el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); } }, { label: '記録を消す', fn: () => { if (!confirm('すべての記録（チップ・解放・実績・レシピ帳）を消します。よろしいですか？')) return; if (!confirm('本当に消しますか？ 元に戻せません。')) return; try { localStorage.removeItem('neonShaker.v1'); } catch (e) { /* ignore */ } location.reload(); } }, { label: 'チュートリアルをもう一度', fn: () => { Save.data.stats.tut = {}; Save.write(); toast('チュートリアル', '次のプレイでヒントがもう一度出る'); } }] });
+      buttons: [{ label: 'もどる', cls: 'go', fn: back }, { label: 'フルスクリーン', fn: () => { const el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); } }, { label: '記録を消す', fn: () => ask('記録を消す', 'すべての記録（チップ・解放・実績・レシピ帳・中断データ）を消します。元に戻せません。', () => { Save.reset(); Audio.setVol(Save.data.settings.bgm, Save.data.settings.sfx); toast('記録を消した', 'はじめからどうぞ'); settings(back); }, () => settings(back), '消す') }, { label: 'チュートリアルをもう一度', fn: () => { Save.data.stats.tut = {}; Save.write(); toast('チュートリアル', '次のプレイでヒントがもう一度出る'); } }] });
     const upd = () => {
       st.bgm = $('sBgm').value / 100; st.sfx = $('sSfx').value / 100; st.shake = $('sShake').value / 100; st.nums = $('sNums').checked; st.auto = $('sAuto').checked; st.glyph = $('sGlyph').checked;
       ['sBgm', 'sSfx', 'sShake'].forEach(id => $(id + 'V').textContent = $(id).value + '%');
@@ -418,5 +424,5 @@ const UI = (() => {
   $('bSet').onclick = () => { $('title').classList.add('hide'); settings(() => { close(); showTitle(); }); };
   document.querySelectorAll('.back').forEach(b => b.onclick = () => { b.closest('.ov').classList.add('hide'); });
 
-  return { toast, hint, achList, history, dailyView, card, chooseChar, padFocus, padPress, padBack, settings, blocking, hud, hudTick, relics, bossBar, banner, fade, flashHurt, modal, close, relicChoice, shop, buildView, runSummary, showTitle, showBook, openBar };
+  return { ask, toast, hint, achList, history, dailyView, card, chooseChar, padFocus, padPress, padBack, settings, blocking, hud, hudTick, relics, bossBar, banner, fade, flashHurt, modal, close, relicChoice, shop, buildView, runSummary, showTitle, showBook, openBar };
 })();

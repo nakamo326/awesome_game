@@ -423,6 +423,7 @@ const UI = (() => {
     return `<div class="sec" style="grid-column:1/-1">レリック（${nRel} / ${RELICS.length} 入手）</div><div class="relGrid" style="grid-column:1/-1">${rel}</div>` +
       `<div class="sec" style="grid-column:1/-1">酒の精（${nEn} / ${Object.keys(ENEMIES).length}）</div>${en}` +
       `<div class="sec" style="grid-column:1/-1">ボス（${bk.length} / ${Object.keys(BOSSES).length}）</div>${bs}` +
+      `<div class="sec" style="grid-column:1/-1">エリートの特性</div>` + Object.values(AFFIXES).map(a => `<div class="rec"><div class="nm" style="color:${a.color}">${esc(a.name)}${a.from ? `<span class="rr">　${a.from + 1}階から</span>` : ''}</div><div class="ds">${esc(a.desc)}</div></div>`).join('') +
       `<div class="sec" style="grid-column:1/-1">レリックのセット（${SETS.filter(s => ss[s.id]).length} / ${SETS.length} 完成）</div>` +
       SETS.map(s => { const got = ss[s.id]; return `<div class="rec${got ? '' : ' un'}"><div class="nm" style="color:${got ? '#ffc83d' : ''}">${got ? '◆ ' + esc(s.name) : '？？？'}</div><div class="ds">${got ? esc(s.need.map(id => RELIC_BY_ID[id].name).join(' ＋ ')) + '<br>' + esc(s.desc) : 'ヒント：「' + esc(RELIC_BY_ID[s.need[0]].name) + '」と相性のいいレリックがある'}</div></div>`; }).join('');
   }

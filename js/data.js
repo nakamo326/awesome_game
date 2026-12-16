@@ -135,13 +135,13 @@ const DIFFS = {
   straight: { id: 'straight', name: 'ストレート', sub: 'むずかしい', desc: 'ハート5つで始まる。弾幕も速い。腕に覚えがあるなら。', hp: 1.9, dens: 1.55, bspd: 1.3, fire: 1.55, spd: 1.18, inv: 0.65, boss: 2.1, startHp: 5, heart: 0.008, bossHeal: 1, elite: 0.65 },
 };
 const AFFIXES = {
-  hasty:    { name: '俊足', color: '#38f0ff' },
-  barrage:  { name: '散弾', color: '#ff9f4a' },
-  volatile: { name: '自爆', color: '#ff3d55' },
-  regen:    { name: '再生', color: '#7dff6a', from: 1 },   // heals over time; burning stops it
-  summon:   { name: '呼び声', color: '#ffb347', from: 1 },  // calls little slimes
-  blink:    { name: '瞬間移動', color: '#c070ff', from: 2 }, // jumps near the player after a warning
-  barrier:  { name: '結界', color: '#9ecbff', from: 2 },    // a shield that comes back if left alone
+  hasty:    { name: '俊足', color: '#38f0ff', desc: '足が速い。ダッシュで横にかわそう。' },
+  barrage:  { name: '散弾', color: '#ff9f4a', desc: 'ときどき5発の扇形に撃ってくる。' },
+  volatile: { name: '自爆', color: '#ff3d55', desc: '倒すと弾が全方向に飛び散る。遠くで倒そう。' },
+  regen:    { name: '再生', color: '#7dff6a', from: 1, desc: 'じわじわ回復する。燃やしているあいだは止まる。' },
+  summon:   { name: '呼び声', color: '#ffb347', from: 1, desc: 'ちびゼリーを呼びつづける。先に倒そう。' },
+  blink:    { name: '瞬間移動', color: '#c070ff', from: 2, desc: '紫の予告円の場所へ、近くに跳んでくる。' },
+  barrier:  { name: '結界', color: '#9ecbff', from: 2, desc: '青い輪の盾を張る。攻撃をやめると戻ってくる。' },
 };
 
 const RELIC_BY_ID = Object.fromEntries(RELICS.map(r => [r.id, r]));

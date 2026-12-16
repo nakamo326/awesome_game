@@ -1038,7 +1038,8 @@ const Game = (() => {
     p = newPlayer(); floor = 0; loop = 0; roomIdx = 0; shopVisited = false; runTime = 0; time = 0;
     const ch = CHAR_BY_ID[charId];
     p.s.maxHp += perk('spare'); p.hp = p.s.maxHp;
-    ch.apply(p); p.look = ch.look; p.charId = ch.id;
+    ch.apply(p); p.charId = ch.id;
+    { const o = OUTFIT_BY_ID[Save.data.outfit]; p.look = o && (Save.data.outfits || {})[o.id] ? { ...ch.look, ...o.look, cat: ch.look.cat } : ch.look; }
     for (const k in ch.ess) p.ess[k] += ch.ess[k];
     for (let i = 0; i < perk('regular'); i++) p.ess[pick(ESS_IDS)]++;
     p.coins += 10 * perk('jar'); p.rerolls = perk('reroll'); p.s.shopDisc = perk('discount');

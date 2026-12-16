@@ -351,8 +351,14 @@ const UI = (() => {
       const can = lv < max && d.tips >= price;
       return `<button class="card${lv >= max ? ' sold owned' : ''}" data-k="${k.id}" ${can ? '' : 'aria-disabled="true"'}><div class="nm">${esc(k.name)}　<span class="rr" style="color:#ffc83d">Lv ${lv}/${max}</span></div><div class="ds">${esc(k.desc)}</div><div class="pr">${lv >= max ? '最大' : `チップ ${price}`}</div></button>`;
     }).join('');
+    const ow = d.outfits || {};
+    const of = OUTFITS.map(o => {
+      const own = !!ow[o.id], on = own && d.outfit === o.id, can = own || d.tips >= o.cost;
+      const L = o.look, sw = [L.cape, L.hat, L.band].map(c => `<i style="display:inline-block;width:.9em;height:.9em;border-radius:50%;margin-right:.2em;vertical-align:-.1em;border:1px solid #fff4;background:${o.id === 'prism' && c === L.band ? 'linear-gradient(90deg,#f44,#fd4,#4f8,#4cf,#c4f)' : c}"></i>`).join('');
+      return `<button class="card${on ? ' wear' : ''}" data-o="${o.id}" ${can ? '' : 'aria-disabled="true"'} style="border-color:${L.band}66"><div class="nm">${sw}${esc(o.name)}</div><div class="ds">${esc(o.desc)}</div><div class="pr"${own ? ' style="color:#7dff6a"' : ''}>${on ? '着用中（押すとぬぐ）' : own ? '押すと着る' : `チップ ${o.cost}`}</div></button>`;
+    }).join('');
     modal({ title: '常連カード', note: `所持チップ ${d.tips}　―　1周ごとに、進んだ距離・撃破・ボス・難易度に応じてチップがもらえる。`, wide: true,
-      body: `<div class="sec">バーテンダー</div><div class="cards">${ch}</div><div class="sec">特典（ずっと続く）</div><div class="cards">${pk}</div>`,
+      body: `<div class="sec">バーテンダー</div><div class="cards">${ch}</div><div class="sec">特典（ずっと続く）</div><div class="cards">${pk}</div><div class="sec">衣装（見た目だけ・どのバーテンダーでも着られる）</div><div class="cards">${of}</div>`,
       buttons: [{ label: 'もどる', cls: 'go', fn: back }] });
     $('mBody').querySelectorAll('[data-c]').forEach(el => el.onclick = () => {
       const c = CHAR_BY_ID[el.dataset.c]; if (d.chars[c.id] || c.cost < 0 || d.tips < c.cost) { Audio.S.deny(); return; }
@@ -362,6 +368,13 @@ const UI = (() => {
       const k = PERKS.find(x => x.id === el.dataset.k), lv = d.perks[k.id] || 0;
       if (lv >= k.cost.length || d.tips < k.cost[lv]) { Audio.S.deny(); return; }
       d.tips -= k.cost[lv]; d.perks[k.id] = lv + 1; Save.write(); Audio.S.buy(); card(back);
+    });
+    $('mBody').querySelectorAll('[data-o]').forEach(el => el.onclick = () => {
+      const o = OUTFIT_BY_ID[el.dataset.o]; d.outfits = d.outfits || {};
+      if (d.outfits[o.id]) { d.outfit = d.outfit === o.id ? '' : o.id; Save.write(); Audio.S.coin(); }
+      else if (d.tips >= o.cost) { d.tips -= o.cost; d.outfits[o.id] = true; d.outfit = o.id; Save.write(); Audio.S.relic(); }
+      else { Audio.S.deny(); return; }
+      card(back); const b = $('mBody').querySelector(`[data-o="${o.id}"]`); if (b) b.focus();
     });
   }
   function chooseChar(done, back) {

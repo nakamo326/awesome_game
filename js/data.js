@@ -516,6 +516,16 @@ const PERKS = [
   { id: 'reroll', name: 'おかわり自由', desc: 'レリック選択を1周に1回だけ引き直せる（レベルごとに+1回）', cost: [60, 140] },
 ];
 
+// Outfits: cosmetic palettes bought with tips, worn by any bartender.
+const OUTFITS = [
+  { id: 'snow', name: '白いタキシード', desc: '雪のように白い正装。', cost: 150, look: { cape: '#dfe4ef', hat: '#f4f6fb', band: '#38f0ff', tie: '#38f0ff' } },
+  { id: 'noir', name: 'ノワール', desc: '黒一色に、赤いリボンをひとすじ。', cost: 200, look: { cape: '#121016', hat: '#08070a', band: '#ff2a4a', tie: '#ff2a4a' } },
+  { id: 'mint', name: 'ミント・ジュレップ', desc: '夏の夜の、涼しい緑。', cost: 250, look: { cape: '#1d6e55', hat: '#0e3328', band: '#a8ffd8', tie: '#a8ffd8' } },
+  { id: 'gold', name: '黄金の夜', desc: '稼いだチップを、ぜんぶ服に。', cost: 400, look: { cape: '#8a6a10', hat: '#4a3606', band: '#ffd23f', tie: '#fff1a8', shine: true } },
+  { id: 'prism', name: 'プリズム', desc: '帽子のリボンが七色に光りつづける。', cost: 700, look: { cape: '#2a1d4e', hat: '#140c2a', band: '#fff', tie: '#fff', prism: true } },
+];
+const OUTFIT_BY_ID = Object.fromEntries(OUTFITS.map(o => [o.id, o]));
+
 // ---------- achievements (tips reward) ----------
 const ACHS = [
   { id: 'mix1', name: '最初の一杯', desc: 'カクテルを1杯作る', tips: 5 },

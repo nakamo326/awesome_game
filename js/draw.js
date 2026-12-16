@@ -77,7 +77,8 @@ const Draw = (() => {
     ctx.beginPath(); ctx.moveTo(x - 11, y + 12); ctx.quadraticCurveTo(x, y - 6, x + 11, y + 12); ctx.closePath(); ctx.fill();
     // body
     ctx.fillStyle = '#18122c'; ctx.beginPath(); ctx.ellipse(x, y + 5, 9, 9, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#ff3d9a'; ctx.fillRect(x - 2, y + 1, 4, 3); // bow tie
+    ctx.fillStyle = L.tie || '#ff3d9a'; ctx.fillRect(x - 2, y + 1, 4, 3); // bow tie
+    if (L.shine && Math.sin(t * 3) > 0.92) { ctx.fillStyle = '#fff'; ctx.fillRect(x - 6 + Math.sin(t * 7) * 4, y + 6, 2, 2); }
     // face
     ctx.fillStyle = L.cat ? '#15131c' : '#ffe3d1'; ctx.beginPath(); ctx.arc(x, y - 4, 7.5, 0, 7); ctx.fill();
     if (L.cat) { ctx.beginPath(); ctx.moveTo(x - 7, y - 7); ctx.lineTo(x - 5, y - 15); ctx.lineTo(x - 1, y - 10); ctx.moveTo(x + 7, y - 7); ctx.lineTo(x + 5, y - 15); ctx.lineTo(x + 1, y - 10); ctx.fill(); }
@@ -89,7 +90,7 @@ const Draw = (() => {
     ctx.fillStyle = L.hat || '#241446';
     ctx.beginPath(); ctx.ellipse(x, y - 9, 12, 3.5, 0, 0, 7); ctx.fill();
     ctx.beginPath(); ctx.moveTo(x - 7, y - 10); ctx.lineTo(x + 3 - dx * 3, y - 27); ctx.lineTo(x + 7, y - 10); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = L.band || '#38f0ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 6.5, y - 12); ctx.lineTo(x + 6.5, y - 12); ctx.stroke();
+    ctx.strokeStyle = L.prism ? `hsl(${(t * 140) % 360},100%,65%)` : (L.band || '#38f0ff'); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 6.5, y - 12); ctx.lineTo(x + 6.5, y - 12); ctx.stroke();
     }
     // shaker in hand
     const hx = x + dx * 15, hy = y + 4 + dy * 12;

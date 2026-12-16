@@ -100,7 +100,7 @@ const UI = (() => {
       const rel = h.relics.map(id => RELIC_BY_ID[id]).filter(Boolean).map(r => `<span style="color:${RARITY[r.r].color}" title="${esc(r.name)}">${r.ic}</span>`).join('');
       const rec = h.rec.map(id => RECIPES.find(r => r.id === id)).filter(Boolean).map(r => esc(r.name)).join('・');
       return `<div class="hrow${h.won ? ' won' : ''}"><div class="hl"><b style="color:${c ? c.look.band : '#fff'}">${esc(c ? c.name : h.c)}</b><span>${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}</span></div>
-        <div class="hm"><b>${h.rush ? (h.won ? '制覇' : `${h.rush} / ${h.rn} 戦目`) : fmtFloor(h.fl, h.lp, h.won)}</b>　${h.rush ? '' : esc(DIFFS[h.d].name)}${h.heat ? `　<span style="color:#ff6a3d">LC${h.heat}</span>` : ''}${h.daily ? '　<span style="color:#ffc83d">スペシャル</span>' : ''}${h.rush ? '　<span style="color:#ff4fa6">ボスラッシュ</span>' : ''}<br><small>${h.kills}体　${Math.floor(h.time / 60)}分${h.time % 60}秒</small></div>
+        <div class="hm"><b>${h.rush ? (h.won ? '制覇' : `${h.rush} / ${h.rn} 戦目`) : fmtFloor(h.fl, h.lp, h.won)}</b>　${h.rush ? '' : esc(DIFFS[h.d].name)}${h.heat ? `　<span style="color:#ff6a3d">LC${h.heat}</span>` : ''}${h.daily ? '　<span style="color:#ffc83d">スペシャル</span>' : ''}${h.rush ? '　<span style="color:#ff4fa6">ボスラッシュ</span>' : ''}${h.chal && CHAL_BY_ID[h.chal] ? `　<span style="color:#7dff6a">${esc(CHAL_BY_ID[h.chal].name)}</span>` : ''}<br><small>${h.kills}体　${Math.floor(h.time / 60)}分${h.time % 60}秒</small></div>
         <div class="hb">${els || '<small>属性なし</small>'}<br><span class="hrel">${rel}</span>${rec ? `<br><small>★${rec}</small>` : ''}</div></div>`;
     }).join('');
     modal({ title: 'これまでの挑戦', note: '直近10回。勝っても負けても、どんなビルドだったかが残る。', wide: true,
@@ -290,6 +290,13 @@ const UI = (() => {
   function copyText(text, okMsg = 'コピーした') {
     const fall = () => { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } ta.remove(); toast(ok ? okMsg : 'コピーできなかった', ok ? '' : 'この環境ではクリップボードが使えない'); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => toast(okMsg, ''), fall); else fall();
+  }
+  function challenges(start, back) {
+    const C = Save.data.chal || {};
+    modal({ title: 'チャレンジ', note: `特別なルールで一周する。クリアすると記録が残り、チップが3割増し。強さは「オン・ザ・ロック」。（${CHALLENGES.filter(x => C[x.id]).length} / ${CHALLENGES.length} クリア）`, wide: true,
+      body: `<div class="cards">${CHALLENGES.map(x => `<button class="card" data-ch="${x.id}" style="border-color:${C[x.id] ? '#7dff6a88' : '#ffffff22'}"><div class="nm">${C[x.id] ? '✓ ' : ''}${esc(x.name)}</div><div class="ds">${esc(x.desc)}</div><div class="pr" style="color:${C[x.id] ? '#7dff6a' : '#a79fc4'}">${C[x.id] ? `クリア ${C[x.id]}回` : '未クリア'}</div></button>`).join('')}</div>`,
+      buttons: [{ label: 'もどる', fn: back }] });
+    $('mBody').querySelectorAll('.card[data-ch]').forEach(el => el.onclick = () => start(el.dataset.ch));
   }
   function transfer(back) {
     const code = Save.exportCode();
@@ -519,5 +526,5 @@ const UI = (() => {
   $('bSet').onclick = () => { $('title').classList.add('hide'); settings(() => { close(); showTitle(); }); };
   document.querySelectorAll('.back').forEach(b => b.onclick = () => { b.closest('.ov').classList.add('hide'); });
 
-  return { copyText, capturing: () => !!capture, ask, toast, hint, achList, history, dailyView, card, chooseChar, padFocus, padPress, padBack, settings, blocking, hud, hudTick, relics, bossBar, banner, fade, flashHurt, modal, close, relicChoice, shop, buildView, runSummary, showTitle, showBook, openBar };
+  return { challenges, copyText, capturing: () => !!capture, ask, toast, hint, achList, history, dailyView, card, chooseChar, padFocus, padPress, padBack, settings, blocking, hud, hudTick, relics, bossBar, banner, fade, flashHurt, modal, close, relicChoice, shop, buildView, runSummary, showTitle, showBook, openBar };
 })();

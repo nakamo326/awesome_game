@@ -548,6 +548,8 @@ const ACHS = [
   { id: 'heat4', name: '閉店間際', desc: 'ラストコールLv4以上でクリア', tips: 60 },
   { id: 'heat8', name: '最後の客', desc: 'ラストコールLv8でクリア', tips: 150 },
   { id: 'daily', name: '本日のおすすめ', desc: '本日のスペシャルをクリア', tips: 40 },
+  { id: 'chal1', name: '腕試し', desc: 'チャレンジを1つクリア', tips: 40 },
+  { id: 'chalAll', name: '店の伝説', desc: 'チャレンジをすべてクリア', tips: 150 },
   { id: 'rush', name: '総当たり戦', desc: 'ボスラッシュを制覇する', tips: 60 },
   { id: 'rushFast', name: '早じまい', desc: 'ボスラッシュを6分以内に制覇', tips: 80 },
   { id: 'rankS', name: '完璧な一杯', desc: '評価Sでクリア（被弾3回以下・25分以内）', tips: 80 },
@@ -585,6 +587,16 @@ const MUTS = {
   mono:   { name: 'シングルモルト', desc: '1色のエッセンス6つで始まる。' },
   party:  { name: 'カクテルパーティー', desc: '部屋をクリアするたびにエッセンスが2つ増える。敵の体力+20%。' },
 };
+// permanent challenges (unlocked after the first clear); mut reuses the daily rules
+const CHALLENGES = [
+  { id: 'glass', name: 'ガラスの心臓', desc: '最大ハートが3。そのかわりダメージ+60%。', mut: 'glass' },
+  { id: 'mono', name: '一色だけの夜', desc: '落ちるエッセンスが1色だけになる（色は毎回ちがう）。その色の雫6つで始まる。', mut: 'mono' },
+  { id: 'turbo', name: '早回しの夜', desc: '自分も敵も、すべてが速い。', mut: 'turbo' },
+  { id: 'vip', name: 'VIPだらけ', desc: '戦闘の部屋に必ずエリートがいる。', mut: 'vip' },
+  { id: 'nodash', name: '千鳥足', desc: 'ダッシュできない。かわりに最大ハート+2。' },
+  { id: 'nocoin', name: '一文なし', desc: 'コインが一枚も落ちない。お店は見るだけ。' },
+];
+const CHAL_BY_ID = Object.fromEntries(CHALLENGES.map(c => [c.id, c]));
 function seededRng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function todayKey() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function dailySpec(key = todayKey()) {

@@ -17,8 +17,8 @@
     UI.modal({
       title: '強さを選ぶ', note: 'あとから変えるには、タイトルに戻って始め直す。',
       body: `<div class="diffs">${Object.values(DIFFS).map(d => `<button class="card" data-d="${d.id}"><div><div class="nm">${esc(d.name)}　<span class="rr" style="color:${d.id === 'rock' ? '#ffc83d' : '#a79fc4'}">${esc(d.sub)}</span></div><div class="ds">${esc(d.desc)}</div></div></button>`).join('')}</div>` +
-        (hm ? `<div class="heat"><button id="hDown">－</button><span class="lv" id="hLv"></span><button id="hUp">＋</button></div><div class="heatList" id="hList"></div>` : `<p class="note" style="text-align:center">一度クリアすると「ラストコール」（自分で足す縛り）が解放される。</p>`),
-      buttons: [{ label: 'もどる', fn: () => { UI.close(); UI.showTitle(); } }],
+        (hm ? `<div class="heat"><button id="hDown">－</button><span class="lv" id="hLv"></span><button id="hUp">＋</button></div><div class="heatList" id="hList"></div>` : `<p class="note" style="text-align:center">一度クリアすると「ラストコール」（自分で足す縛り）と「チャレンジ」が解放される。</p>`),
+      buttons: [{ label: 'もどる', fn: () => { UI.close(); UI.showTitle(); } }, ...(Save.data.clears ? [{ label: 'チャレンジに挑む', fn: openChal }] : [])],
     });
     document.querySelectorAll('.diffs .card').forEach(el => el.onclick = () => {
       const dd = el.dataset.d;
@@ -30,6 +30,10 @@
       $('hUp').onclick = () => { heat = Math.min(hm, heat + 1); Audio.S.click(); showHeat(); };
     }
     const rock = document.querySelector('.diffs .card[data-d=rock]'); if (rock) rock.focus();
+  }
+  function openChal() {
+    Audio.S.click();
+    UI.challenges(id => UI.chooseChar(c => { Save.data.lastChar = c; Save.write(); UI.close(); Game.newRun('rock', c, { chal: id }); }, openChal), openDiff);
   }
   $('bCont').onclick = () => { Audio.init(); Audio.S.click(); $('title').classList.add('hide'); Game.resume(); };
   $('bDaily').onclick = () => ckAsk(openDaily);

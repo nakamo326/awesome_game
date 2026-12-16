@@ -205,7 +205,7 @@ const Game = (() => {
 
   function roomCleared() {
     room.state = 'clear';
-    if (runCfg.daily && runCfg.daily.mut === 'party') for (let i = 0; i < 2; i++) dropEss(W / 2 + rand(-60, 60), H / 2 + rand(-40, 40));
+    if (curMut() === 'party') for (let i = 0; i < 2; i++) dropEss(W / 2 + rand(-60, 60), H / 2 + rand(-40, 40));
     Audio.S.clear();
     // vacuum pickups
     for (const k of pickups) k.vac = true;
@@ -357,8 +357,9 @@ const Game = (() => {
   }
 
   // ---------- drops ----------
-  function dropEss(x, y, k = pick(ESS_IDS)) { pickups.push({ kind: 'ess', ess: k, x, y, vx: rand(-80, 80), vy: rand(-80, 80), t: 0 }); }
-  function dropCoins(x, y, n) { n = Math.round(n * p.s.coinMul * (nightMod === 'tips' ? 2 : 1)); for (let i = 0; i < n; i++) pickups.push({ kind: 'coin', x, y, vx: rand(-160, 160), vy: rand(-160, 160), t: 0 }); }
+  function dropEss(x, y, k = curMut() === 'mono' && runCfg.chal && p.monoEl ? p.monoEl : pick(ESS_IDS)) { pickups.push({ kind: 'ess', ess: k, x, y, vx: rand(-80, 80), vy: rand(-80, 80), t: 0 }); }
+  function dropCoins(x, y, n) {
+    if (runCfg.chal === 'nocoin') return; n = Math.round(n * p.s.coinMul * (nightMod === 'tips' ? 2 : 1)); for (let i = 0; i < n; i++) pickups.push({ kind: 'coin', x, y, vx: rand(-160, 160), vy: rand(-160, 160), t: 0 }); }
   function dropHeart(x, y) { pickups.push({ kind: 'heart', x, y, vx: rand(-60, 60), vy: rand(-60, 60), t: 0 }); }
 
   // ---------- combat ----------
@@ -1018,6 +1019,7 @@ const Game = (() => {
   // ---------- run flow ----------
   const perk = id => Save.data.perks[id] || 0;
   let runCfg = { d: 'rock', heat: 0, daily: null };
+  const curMut = () => runCfg.daily ? runCfg.daily.mut : runCfg.chal && CHAL_BY_ID[runCfg.chal] ? CHAL_BY_ID[runCfg.chal].mut || null : null;
   function makeDiff(base, heat, mut) {
     const d = Object.assign({}, base); d.rest = 2;
     for (let i = 0; i < heat; i++) HEAT[i].fx(d);
@@ -1027,11 +1029,11 @@ const Game = (() => {
     return d;
   }
   function newRun(d, c, opts) {
-    if (d) runCfg = { d, heat: (opts && opts.heat) || 0, daily: (opts && opts.daily) || null, rush: !!(opts && opts.rush) };
+    if (d) runCfg = { d, heat: (opts && opts.heat) || 0, daily: (opts && opts.daily) || null, rush: !!(opts && opts.rush), chal: (opts && opts.chal) || null };
     if (c) charId = c;
     const dl = runCfg.daily;
     if (dl) charId = dl.char;
-    diff = makeDiff(DIFFS[runCfg.d], runCfg.heat, dl && dl.mut);
+    diff = makeDiff(DIFFS[runCfg.d], runCfg.heat, curMut());
     timers = []; nightMod = null;
     p = newPlayer(); floor = 0; loop = 0; roomIdx = 0; shopVisited = false; runTime = 0; time = 0;
     const ch = CHAR_BY_ID[charId];
@@ -1042,21 +1044,24 @@ const Game = (() => {
     p.coins += 10 * perk('jar'); p.rerolls = perk('reroll'); p.s.shopDisc = perk('discount');
     for (const id of p.startRelics || []) { const r = RELIC_BY_ID[id]; p.relics.push(id); r.apply(p); }
     checkSets(false);
-    if (dl) {
-      for (const id of dl.relics) { const r = RELIC_BY_ID[id]; p.relics.push(id); r.apply(p); }
-      checkSets(false);
-      const m = dl.mut;
+    if (dl) { for (const id of dl.relics) { const r = RELIC_BY_ID[id]; p.relics.push(id); r.apply(p); } checkSets(false); }
+    const CH = runCfg.chal && CHAL_BY_ID[runCfg.chal];
+    if (CH) { p.monoEl = pick(ESS_IDS); if (CH.id === 'nodash') { p.s.maxHp += 2; p.hp = p.s.maxHp; } if (CH.id === 'nocoin') p.coins = 0; }
+    else if (dl) p.monoEl = dl.monoEl;
+    if (curMut()) {
+      const m = curMut();
       if (m === 'glass') { p.s.maxHp = 3; p.hp = 3; p.s.dmgMul *= 1.6; }
       if (m === 'rich') { p.coins += 80; p.s.shopDisc -= 5; }
       if (m === 'turbo') { p.s.speed *= 1.2; p.s.rateMul *= 1.2; }
       if (m === 'vip') p.s.coinBonus += 1;
-      if (m === 'mono') { for (const k of ESS_IDS) p.ess[k] = 0; p.ess[dl.monoEl] = 6; }
+      if (m === 'mono') { for (const k of ESS_IDS) p.ess[k] = 0; p.ess[p.monoEl] = 6; }
     }
     p.hp = Math.min(p.hp, p.s.maxHp);
     input.auto = !!Save.data.settings.auto;
     Save.data.runs++; Save.write();
     UI.relics(p);
     if (dl) setTimeout(() => UI.banner(`本日のスペシャル：${MUTS[dl.mut].name}`, MUTS[dl.mut].desc, 2.2), 300);
+    if (CH) setTimeout(() => UI.banner(`チャレンジ：${CH.name}`, CH.desc, 2.2), 300);
     if (runCfg.rush) {
       for (let i = 0; i < 9; i++) p.ess[pick(ESS_IDS)]++;
       rushStage = 0;
@@ -1101,7 +1106,7 @@ const Game = (() => {
   function resume() {
     const c = Save.data.ckpt; if (!c) return;
     runCfg = c.cfg; charId = c.charId; floor = c.floor; loop = c.loop; runTime = c.runTime || 0; time = 0;
-    diff = makeDiff(DIFFS[runCfg.d], runCfg.heat, runCfg.daily && runCfg.daily.mut);
+    diff = makeDiff(DIFFS[runCfg.d], runCfg.heat, curMut());
     p = Object.assign(newPlayer(), c.p, { dashHit: new Set(), afterimg: [] });
     input.auto = !!Save.data.settings.auto;
     UI.relics(p);
@@ -1116,7 +1121,7 @@ const Game = (() => {
     mode = 'play';
     Audio.music(floor);
     enterRoom('combat');
-    UI.banner(`B${floor + 1}F ${FLOORS[floor].name}`, loop ? `おかわり ${loop}杯目 ― 今夜の余興：${NIGHT_MODS[nightMod].name}（${NIGHT_MODS[nightMod].desc}）` : 'ネオン・シェイカー地下');
+    UI.banner(`B${floor + 1}F ${FLOORS[floor].name}`, loop ? `おかわり ${loop}杯目 ― 今夜の余興：${NIGHT_MODS[nightMod].name}（${NIGHT_MODS[nightMod].desc}）` : runCfg.chal ? `チャレンジ「${CHAL_BY_ID[runCfg.chal].name}」― ${CHAL_BY_ID[runCfg.chal].desc}` : runCfg.daily ? `本日のスペシャル「${MUTS[runCfg.daily.mut].name}」― ${MUTS[runCfg.daily.mut].desc}` : 'ネオン・シェイカー地下');
   }
   function startVip() {
     floor = 4; roomIdx = ROOMS_PER_FLOOR; floorBoss = 'owner'; p.route = [];
@@ -1133,7 +1138,8 @@ const Game = (() => {
       const trueEnd = floor === 4;
       Save.data.clears++; Save.data.clearsBy[diff.id] = (Save.data.clearsBy[diff.id] || 0) + 1;
       Ach.give({ soft: 'clearSoft', rock: 'clearRock', straight: 'clearStraight' }[diff.id]);
-      if (!loop && !runCfg.daily) {
+      if (runCfg.chal && !loop) { const C = Save.data.chal = Save.data.chal || {}; C[runCfg.chal] = (C[runCfg.chal] || 0) + 1; Ach.give('chal1'); if (CHALLENGES.every(x => C[x.id])) Ach.give('chalAll'); }
+      if (!loop && !runCfg.daily && !runCfg.chal) {
         const hm = Save.data.heatMax || 0;
         if (runCfg.heat >= hm && hm < HEAT_MAX) { Save.data.heatMax = Math.min(HEAT_MAX, runCfg.heat + 1); setTimeout(() => UI.banner(`ラストコール Lv${Save.data.heatMax} 解放`, '強さを選ぶ画面で縛りを足せる'), 1200); }
         if (runCfg.heat >= 4) Ach.give('heat4');
@@ -1169,7 +1175,7 @@ const Game = (() => {
   function payTips(won) {
     const prog = floor * 7 + roomIdx + loop * 28;
     const reacts = Object.values(p.reacts).reduce((a, b) => a + b, 0);
-    const mult = { soft: 0.7, rock: 1, straight: 1.5 }[diff.id] * (1 + 0.15 * runCfg.heat) * (runCfg.daily ? 1.2 : 1);
+    const mult = { soft: 0.7, rock: 1, straight: 1.5 }[diff.id] * (1 + 0.15 * runCfg.heat) * (runCfg.daily ? 1.2 : 1) * (runCfg.chal ? 1.3 : 1);
     const t = runCfg.rush ? Math.round((p.bosses * 18 + (won ? 50 : 0)) * p.s.tipMul) : Math.round((prog * 3 + p.kills * 0.15 + p.bosses * 15 + reacts * 0.05 + (won ? 40 : 0)) * mult * p.s.tipMul);
     Save.data.tips += t; Save.data.tipsTotal += t; Save.write();
     return t;
@@ -1178,7 +1184,7 @@ const Game = (() => {
   function recordRun(won) {
     const D = Save.data;
     const prog = floor * 7 + roomIdx + loop * 28 + (won ? 7 : 0);
-    const h = { t: Date.now(), d: runCfg.d, rush: runCfg.rush ? rushStage + (won ? 0 : 1) : 0, rn: runCfg.rush ? rushList.length : 0, heat: runCfg.heat, daily: runCfg.daily ? runCfg.daily.key : null, c: charId, fl: floor, lp: loop, won, kills: p.kills, time: Math.round(runTime), relics: p.relics.slice(-8), el: { ...p.el }, rec: Object.keys(p.rec) };
+    const h = { t: Date.now(), d: runCfg.d, rush: runCfg.rush ? rushStage + (won ? 0 : 1) : 0, rn: runCfg.rush ? rushList.length : 0, heat: runCfg.heat, daily: runCfg.daily ? runCfg.daily.key : null, chal: runCfg.chal || null, c: charId, fl: floor, lp: loop, won, kills: p.kills, time: Math.round(runTime), relics: p.relics.slice(-8), el: { ...p.el }, rec: Object.keys(p.rec) };
     D.hist = [h, ...(D.hist || [])].slice(0, 10);
     D.stats.time = (D.stats.time || 0) + runTime - (p.recT || 0); p.recT = runTime; D.stats.byChar = D.stats.byChar || {}; if (!p.recC) { p.recC = 1; D.stats.byChar[charId] = (D.stats.byChar[charId] || 0) + 1; } D.stats.mixes = (D.stats.mixes || 0) + p.mixes.length - (p.recM || 0); p.recM = p.mixes.length;
     if (runCfg.daily) { D.daily = D.daily || {}; const k = runCfg.daily.key; if (!D.daily[k] || D.daily[k].prog < prog) D.daily[k] = { prog, fl: floor, lp: loop, won }; }
@@ -1202,7 +1208,7 @@ const Game = (() => {
   }
   function shareText(head, extra = '') {
     const c = CHAR_BY_ID[charId], m = Math.floor(runTime / 60), s = Math.floor(runTime % 60);
-    const mode = runCfg.rush ? 'ボスラッシュ' : runCfg.daily ? `本日のスペシャル ${runCfg.daily.key}` : DIFFS[runCfg.d].name + (runCfg.heat ? ` ラストコールLv${runCfg.heat}` : '');
+    const mode = runCfg.rush ? 'ボスラッシュ' : runCfg.chal ? `チャレンジ「${CHAL_BY_ID[runCfg.chal].name}」` : runCfg.daily ? `本日のスペシャル ${runCfg.daily.key}` : DIFFS[runCfg.d].name + (runCfg.heat ? ` ラストコールLv${runCfg.heat}` : '');
     const rec = Object.keys(p.rec).map(id => RECIPES.find(r => r.id === id)).filter(Boolean).map(r => '★' + r.name).join(' ');
     const els = ESS_IDS.filter(k => p.el[k]).map(k => GLYPH[k] + p.el[k]).join(' ');
     return [`🍸 NEON SHAKER ― ${head}${extra ? ' ' + extra : ''}`, `${c ? c.name : ''} / ${mode} / ${m}分${String(s).padStart(2, '0')}秒 / 撃破${p.kills} / 被弾${p.hits}`, els, rec, p.sets && p.sets.length ? '◆' + p.sets.map(id => SET_BY_ID[id].name).join(' ◆') : '', '#ネオンシェイカー'].filter(Boolean).join('\n');
@@ -1315,7 +1321,7 @@ const Game = (() => {
       const bell = p.s.bell && p.hp <= 1 ? 1.3 : 1;
       p.x += mx * p.s.speed * ice * bell * dt; p.y += my * p.s.speed * ice * bell * dt;
       if (ice > 1 && p.moving && Math.random() < 0.3) particle(p.x, p.y + 8, -mx * 60, -my * 60, '#bdf3ff', 0.3, 2);
-      if ((input.right || k[KB.dash] || pad.dash || touch.dash) && p.dashCdT <= 0) {
+      if ((input.right || k[KB.dash] || pad.dash || touch.dash) && p.dashCdT <= 0 && runCfg.chal !== 'nodash') {
         touch.dash = false;
         const d = ml > 0.2 ? [mx / ml, my / ml] : [Math.cos(p.aim), Math.sin(p.aim)];
         p.dashDir = d; p.dashT = 0.16; p.dashCdT = st.dashCd(); p.inv = Math.max(p.inv, p.s.dashInv); p.dashHit.clear(); Audio.S.dash();

@@ -162,7 +162,7 @@ const Game = (() => {
   }
   function makePillars(type) {
     const out = [];
-    if (type !== 'combat' && type !== 'elite' && type !== 'curse') return out;
+    if (type !== 'combat' && type !== 'elite' && type !== 'curse' && type !== 'happy') return out;
     const n = Math.floor(rand(0, 5));
     for (let i = 0; i < n; i++) {
       for (let k = 0; k < 20; k++) {
@@ -189,6 +189,9 @@ const Game = (() => {
       startWave();
       if (type === 'elite') UI.banner('エリート', '強敵の気配…');
       if (type === 'curse') { p.hp = Math.max(1, p.hp - 1); UI.flashHurt(); Audio.S.hurt(); UI.banner('呪いの間', 'ハートを1つ捧げた…'); }
+    } else if (type === 'happy') {
+      room.happy = HAPPY_T; room.hk = 0; room.spT = 1.2; room.waves = [[]];
+      UI.banner('ハッピーアワー', `${HAPPY_T}秒間、客が押し寄せる。さばくほどコインがはずむ`); Audio.S.coin(); Audio.music(6);
     } else if (type === 'boss') {
       room.state = 'boss'; room.bossDelay = 1.4; Audio.music(5);
       UI.banner(BOSSES[floorBoss].name, `${FLOORS[floor].name} の主`);
@@ -203,6 +206,18 @@ const Game = (() => {
     for (const [t, el] of room.waves[room.wave]) queueSpawn(t, el);
   }
 
+  const HAPPY_T = 20;
+  function happyTick(dt) {
+    room.happy -= dt; room.spT -= dt;
+    const alive = enemies.filter(e => !e.dead).length;
+    if (room.spT <= 0 && alive + spawns.length < 6 + floor + loop) {
+      room.spT = Math.max(0.42, (1.05 - floor * 0.12) / diff.dens);
+      const pool = FLOORS[floor].pool.filter(t => t !== 'turret' && t !== 'healer');
+      queueSpawn(pick(pool), floor + loop >= 2 && Math.random() < 0.08);
+    }
+    if (room.happy <= 0) { room.happy = 0; UI.banner('閉店！', '残った客を片づけろ'); Audio.S.door(); Audio.music(floor); }
+  }
+
   function roomCleared() {
     room.state = 'clear';
     if (curMut() === 'party') for (let i = 0; i < 2; i++) dropEss(W / 2 + rand(-60, 60), H / 2 + rand(-40, 40));
@@ -210,8 +225,15 @@ const Game = (() => {
     // vacuum pickups
     for (const k of pickups) k.vac = true;
     const t = room.type;
-    if ((t === 'combat' || t === 'elite' || t === 'curse') && p.s.bucket) for (let i = 0; i < p.s.bucket; i++) dropEss(W / 2 + rand(-60, 60), H / 2 + rand(-40, 40));
-    if (t === 'combat') {
+    if ((t === 'combat' || t === 'elite' || t === 'curse' || t === 'happy') && p.s.bucket) for (let i = 0; i < p.s.bucket; i++) dropEss(W / 2 + rand(-60, 60), H / 2 + rand(-40, 40));
+    if (t === 'happy') {
+      const n = room.hk || 0, c = 3 + Math.round(n * 0.6);
+      for (let i = 0; i < 2; i++) dropEss(W / 2 + rand(-40, 40), H / 2 + rand(-30, 30));
+      dropCoins(W / 2, H / 2, c);
+      later(300, () => UI.banner(`${n}人さばいた！`, `ご祝儀 コイン${c}枚`));
+      if (n >= 30) Ach.give('happy');
+      makeDoors();
+    } else if (t === 'combat') {
       for (let i = 0; i < 2; i++) dropEss(W / 2 + rand(-40, 40), H / 2 + rand(-30, 30));
       dropCoins(W / 2, H / 2, 3 + floor);
       makeDoors();
@@ -234,7 +256,7 @@ const Game = (() => {
     let types;
     if (roomIdx >= ROOMS_PER_FLOOR - 1) types = shopVisited ? ['boss'] : ['shop', 'boss'];
     else {
-      const pool = [['combat', 30], ['treasure', 13], ['elite', roomIdx >= 1 ? 15 : 0], ['shop', shopVisited || roomIdx < 1 ? 0 : 12], ['rest', roomIdx >= 2 ? 10 : 0], ['event', 14], ['curse', roomIdx >= 2 && p.hp >= 3 ? 6 : 0]];
+      const pool = [['combat', 30], ['treasure', 13], ['elite', roomIdx >= 1 ? 15 : 0], ['shop', shopVisited || roomIdx < 1 ? 0 : 12], ['rest', roomIdx >= 2 ? 10 : 0], ['event', 14], ['curse', roomIdx >= 2 && p.hp >= 3 ? 6 : 0], ['happy', roomIdx >= 1 ? 8 : 0]];
       const n = Math.random() < 0.55 ? 3 : 2; types = [];
       while (types.length < n) {
         const tot = pool.reduce((a, q) => a + q[1], 0); let r = Math.random() * tot, chosen = 'combat';
@@ -509,6 +531,7 @@ const Game = (() => {
     e.dead = true;
     if (e.boss) { bossDefeated(e); return; }
     p.kills++; if (e.elite) p.elites++;
+    if (room.happy > 0) room.hk++;
     p.sk = Math.min(skNeed(), p.sk + (e.elite ? 3 : 1));
     const ek = Save.data.stats.ek = Save.data.stats.ek || {}; ek[e.type] = (ek[e.type] || 0) + 1;
     burst(e.x, e.y, e.color, e.elite ? 40 : 18, 260, 0.6, 3.5);
@@ -1350,7 +1373,8 @@ const Game = (() => {
     // room flow
     room.t += dt;
     updateHazards(dt);
-    if (room.state === 'fight') {
+    if (room.state === 'fight' && room.happy > 0) happyTick(dt);
+    else if (room.state === 'fight') {
       const alive = enemies.filter(e => !e.dead).length;
       if (alive + spawns.length === 0 || (alive <= 1 && spawns.length === 0 && room.wave < room.waves.length - 1 && room.t > 2)) {
         if (room.wave < room.waves.length - 1) { room.wave++; startWave(); room.t = 0; }
@@ -1603,6 +1627,11 @@ const Game = (() => {
       ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText(t.str, t.x, t.y); ctx.fillStyle = t.color; ctx.fillText(t.str, t.x, t.y);
     }
     ctx.globalAlpha = 1;
+    if (room.happy > 0 && room.state === 'fight') {
+      ctx.textAlign = 'center'; ctx.font = 'bold 20px "M PLUS Rounded 1c", sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = '#000';
+      const msg = `ハッピーアワー 残り ${Math.ceil(room.happy)} 秒 ・ ${room.hk} 人`;
+      ctx.strokeText(msg, W / 2, WALL + 26); ctx.fillStyle = room.happy < 5 ? '#ff6a6a' : '#ffc83d'; ctx.fillText(msg, W / 2, WALL + 26);
+    }
     if (room.state === 'clear' && mode === 'play') {
       const tot = ESS_IDS.reduce((a, k) => a + p.ess[k], 0);
       ctx.textAlign = 'center'; ctx.font = 'bold 16px "M PLUS Rounded 1c", sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = '#000';

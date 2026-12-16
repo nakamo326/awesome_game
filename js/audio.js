@@ -91,7 +91,10 @@ const Audio = (() => {
     { root: 47, scale: [0, 1, 5, 7, 8], bpm: 132, prog: [0, 1, 0, 4] },    // B phrygian-ish
     { root: 48, scale: [0, 2, 4, 7, 9], bpm: 92, prog: [0, 3, 4, 3] },     // bar: C major pent
     { root: 40, scale: [0, 1, 3, 6, 7, 10], bpm: 150, prog: [0, 1, 0, 3], boss: true }, // boss: E locrian-ish, fast
+    { root: 53, scale: [0, 2, 4, 7, 9], bpm: 140, prog: [0, 3, 4, 0], happy: true },   // happy hour: F major pent, four on the floor
   ];
+  // a fixed lead motif per theme (seeded), so each floor has a hook that repeats
+  themes.forEach((th, i) => { let s = 1234 + i * 977; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); th.lead = Array.from({ length: 16 }, (_, k) => (k % 2 === 0 || r() < 0.25) && r() < 0.8 ? Math.floor(r() * 5) : -1); });
   const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
   function tick() {
     if (!ctx || muted) return;
@@ -110,6 +113,12 @@ const Audio = (() => {
         tone(mtof(th.root + oct + s[idx]), spb * 0.9, 'square', 0.13, 1, musBus, when);
       }
       if (theme !== 4 && st % 4 === 2) noise(0.04, 0.05, 6000, 2, when);
+      if (theme !== 4 && !th.boss) {
+        if (th.happy ? st % 4 === 0 : st % 8 === 0) tone(58, 0.1, 'sine', 0.38, 0.45, musBus, when);
+        if (st % 8 === 4) noise(0.08, 0.09, 1600, 1.2, when);
+      }
+      const ph = Math.floor(step / 16) % 4, ld = th.lead[st];
+      if ((ph === 1 || ph === 3) && ld >= 0) tone(mtof(th.root + 24 + s[(deg + ld) % s.length]), spb * 1.6, theme === 4 ? 'sine' : 'triangle', 0.07, 1, musBus, when);
       if (th.boss) { if (st % 4 === 0) tone(55, 0.12, 'sine', 0.45, 0.5, musBus, when); if (st % 8 === 4) noise(0.09, 0.12, 1800, 1, when); if (st % 2 === 1) tone(mtof(th.root + s[(deg + 2) % s.length]), spb * 0.5, 'sawtooth', 0.05, 1, musBus, when); }
       nextTime += spb; step++;
     }

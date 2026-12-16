@@ -212,6 +212,7 @@ const ROOM_TYPES = {
   shop:     { name: 'ショップ', ic: '¤', color: '#4fe0a0', desc: 'コインで買い物' },
   rest:     { name: '休憩', ic: '♨', color: '#7fc8ff', desc: 'ハート回復' },
   event:    { name: '？？？', ic: '?', color: '#c070ff', desc: '何かが起きる' },
+  happy:    { name: 'ハッピーアワー', ic: '♪', color: '#ffc83d', desc: '20秒の稼ぎ時' },
   curse:    { name: '呪い', ic: '✠', color: '#d8264a', desc: 'ハートを払って強敵。宝とVIPの印' },
   boss:     { name: 'ボス', ic: '♛', color: '#ff2a55', desc: 'フロアの主' },
 };
@@ -300,6 +301,33 @@ const STORY = {
 
 // Mystery events. Each choice: label, cond(p)->bool, run(game)->result text
 const EVENTS = [
+  {
+    title: 'フレア・コンテスト',
+    text: '奥のステージで、バーテンダーの腕くらべが開かれている。「飛び入り歓迎！ 優勝者には店の秘蔵品を！」',
+    choices: [
+      { label: 'ボトルを3本投げる（成功率55%）', cond: g => g.p.hp > 1, run: g => { if (Math.random() < 0.55) { const rel = g.rollRelic(['rare', 'epic']); g.giveRelic(rel); Audio.S.relic(); return `喝采！ 3本のボトルが宙で踊った。優勝して <b>${rel.name}</b> を手に入れた。`; } g.hurtPlayer(1, true); return 'ガシャン！ ボトルが頭に落ちてきた。ハートを1つ失った。'; } },
+      { label: '基本に忠実に（コイン12枚）', run: g => { g.p.coins += 12; return '派手さはないが、審査員は丁寧なステアを褒めてくれた。<b>コイン12枚</b>の賞金。'; } },
+      { label: '客席で見物する', run: g => { g.p.sk = Math.min(999, g.p.sk + 6); return '見ているだけで勉強になる。<b>必殺技のゲージ</b>が少し溜まった。'; } },
+    ],
+  },
+  {
+    title: '酔いどれの賭け',
+    text: 'カウンターの端で、赤ら顔の客がカードを切っている。「一勝負どうだい？ 勝てば倍だ」',
+    choices: [
+      { label: '持ち金の半分を賭ける', cond: g => g.p.coins >= 4, run: g => { const bet = Math.floor(g.p.coins / 2); if (Math.random() < 0.5) { g.p.coins += bet; Audio.S.coin(); return `エースが出た！ <b>コイン${bet}枚</b>を勝ち取った。`; } g.p.coins -= bet; return `「残念だったな」 コイン${bet}枚を失った。`; } },
+      { label: '一杯おごる（コイン6枚）', cond: g => g.p.coins >= 6, run: g => { g.p.coins -= 6; const h = Math.min(2, g.p.s.maxHp - g.p.hp); g.p.hp += h; g.p.s.crit += 0.03; return `「いいやつだな、あんた」 昔話を聞いた。${h ? `ハートが${h}つ回復し、` : ''}<b>会心率+3%</b>。`; } },
+      { label: '相手にしない', run: () => '客はひとりでカードをめくり、ひとりで負けていた。' },
+    ],
+  },
+  {
+    title: '氷の彫刻家',
+    text: '大きな氷塊を前に、のみを構えた職人が首をかしげている。「何を彫るか、決めかねていてね」',
+    choices: [
+      { label: '白鳥を頼む（コイン10枚）', cond: g => g.p.coins >= 10, run: g => { g.p.coins -= 10; g.p.el.ice++; g.p.s.speed *= 1.05; return '見事な白鳥ができあがった。冷気が体になじむ。<b>氷のレベル+1</b>、足が少し速くなった。'; } },
+      { label: '剣を頼む（コイン10枚）', cond: g => g.p.coins >= 10, run: g => { g.p.coins -= 10; g.p.s.dmgMul *= 1.07; return '氷の剣は、すぐ溶けた。けれど手に感触が残っている。<b>与えるダメージ+7%</b>。'; } },
+      { label: '削りかすをもらう', run: g => { g.p.ess.ice += 2; return 'きらきらした削りかすを集めた。<b>氷の雫</b>を2つ手に入れた。'; } },
+    ],
+  },
   {
     title: 'ジュークボックス',
     text: '壁ぎわで古いジュークボックスが光っている。コインを入れれば一曲かかるらしい。（コイン8枚）',
@@ -561,6 +589,7 @@ const ACHS = [
   { id: 'chal1', name: '腕試し', desc: 'チャレンジを1つクリア', tips: 40 },
   { id: 'chalAll', name: '店の伝説', desc: 'チャレンジをすべてクリア', tips: 150 },
   { id: 'rush', name: '総当たり戦', desc: 'ボスラッシュを制覇する', tips: 60 },
+  { id: 'happy', name: '大繁盛', desc: 'ハッピーアワーで30人さばく', tips: 40 },
   { id: 'rushFast', name: '早じまい', desc: 'ボスラッシュを6分以内に制覇', tips: 80 },
   { id: 'rankS', name: '完璧な一杯', desc: '評価Sでクリア（被弾3回以下・25分以内）', tips: 80 },
   { id: 'vip', name: 'VIPルームへようこそ', desc: '隠しボス「オーナー」を倒す', tips: 120 },

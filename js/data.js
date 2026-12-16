@@ -138,6 +138,10 @@ const AFFIXES = {
   hasty:    { name: '俊足', color: '#38f0ff' },
   barrage:  { name: '散弾', color: '#ff9f4a' },
   volatile: { name: '自爆', color: '#ff3d55' },
+  regen:    { name: '再生', color: '#7dff6a', from: 1 },   // heals over time; burning stops it
+  summon:   { name: '呼び声', color: '#ffb347', from: 1 },  // calls little slimes
+  blink:    { name: '瞬間移動', color: '#c070ff', from: 2 }, // jumps near the player after a warning
+  barrier:  { name: '結界', color: '#9ecbff', from: 2 },    // a shield that comes back if left alone
 };
 
 const RELIC_BY_ID = Object.fromEntries(RELICS.map(r => [r.id, r]));
@@ -530,6 +534,9 @@ const CHARS = [
   { id: 'ren', name: 'レン', role: 'フレア使い', desc: 'ボトルを投げ回す曲芸師。弾が2発で、壁で1回跳ねる。1発は軽い。炎・毒・虚の雫を1つずつ持って始まる。', cost: -1, cond: 'ボスラッシュを制覇すると解放',
     look: { cape: '#1d3a6e', band: '#ffd23f', hat: '#102040' }, ess: { venom: 1, void: 1, fire: 1 },
     apply: p => { p.s.dmg = 6.5; p.s.count = 2; p.s.bounce = 1; p.s.spread = 0.22; } },
+  { id: 'yuzu', name: 'ユズ', role: '散弾の用心棒', desc: '弾が5発に広がる散弾。届く距離は短いが、近くでは強烈。氷1つ・毒2つの雫で始まる。', cost: -1, cond: 'チャレンジを3種類クリアすると解放',
+    look: { cape: '#3e4a10', band: '#d4ff3d', hat: '#1e2608' }, ess: { ice: 1, venom: 2 },
+    apply: p => { p.s.dmg = 4.4; p.s.count = 5; p.s.spread = 0.15; p.s.range = 0.36; p.s.rate = 2.5; p.s.shotSpeed = 560; } },
 ];
 const CHAR_BY_ID = Object.fromEntries(CHARS.map(c => [c.id, c]));
 
@@ -583,13 +590,14 @@ const ACHS = [
   { id: 'luna', name: '虚ろな月', desc: 'ルナでクリア', tips: 30 },
   { id: 'noir', name: '店主の意地', desc: 'ノワールでクリア', tips: 30 },
   { id: 'ren', name: '拍手喝采', desc: 'レンでクリア', tips: 30 },
+  { id: 'yuzu', name: '柑橘の香り', desc: 'ユズでクリア', tips: 30 },
   { id: 'heat4', name: '閉店間際', desc: 'ラストコールLv4以上でクリア', tips: 60 },
   { id: 'heat8', name: '最後の客', desc: 'ラストコールLv8でクリア', tips: 150 },
   { id: 'daily', name: '本日のおすすめ', desc: '本日のスペシャルをクリア', tips: 40 },
   { id: 'chal1', name: '腕試し', desc: 'チャレンジを1つクリア', tips: 40 },
   { id: 'chalAll', name: '店の伝説', desc: 'チャレンジをすべてクリア', tips: 150 },
   { id: 'rush', name: '総当たり戦', desc: 'ボスラッシュを制覇する', tips: 60 },
-  { id: 'happy', name: '大繁盛', desc: 'ハッピーアワーで30人さばく', tips: 40 },
+  { id: 'happyHr', name: '大繁盛', desc: 'ハッピーアワーで30人さばく', tips: 40 },
   { id: 'rushFast', name: '早じまい', desc: 'ボスラッシュを6分以内に制覇', tips: 80 },
   { id: 'rankS', name: '完璧な一杯', desc: '評価Sでクリア（被弾3回以下・25分以内）', tips: 80 },
   { id: 'vip', name: 'VIPルームへようこそ', desc: '隠しボス「オーナー」を倒す', tips: 120 },
@@ -641,7 +649,7 @@ function todayKey() { const d = new Date(); return `${d.getFullYear()}-${String(
 function dailySpec(key = todayKey()) {
   let h = 2166136261; for (const c of key) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
   const r = seededRng(h); const pk = a => a[Math.floor(r() * a.length)];
-  const char = pk(CHARS.filter(c => c.id !== 'ren')).id; // keep daily seeds stable
+  const char = pk(CHARS.filter(c => c.id !== 'ren' && c.id !== 'yuzu')).id; // keep daily seeds stable
   const pool = RELICS.filter(x => (x.r === 'common' || x.r === 'rare') && !x.lock);
   const relics = []; while (relics.length < 2) { const x = pk(pool).id; if (!relics.includes(x)) relics.push(x); }
   const mut = pk(Object.keys(MUTS));
@@ -655,6 +663,7 @@ const GLYPH = { fire: '▲', ice: '◆', volt: 'ϟ', venom: '●', void: '✦' }
 // ---------- bartender-specific bar lines ----------
 const CHAR_LINES = {
   ren:  { intro: 'レン、ボトルは投げても割らない約束だよ。…今夜は特別に許す。', after: '客席がないのが惜しいね、レン。拍手はわたしがしておくよ。', ending: 'レン、最高のショーだった。次は店のカウンターでやっておくれ。' },
+  yuzu: { intro: 'ユズ、散弾は近くで撃ってこそだよ。…怖がらずに踏みこんで。', after: '派手に散らかしたね、ユズ。片づけは…まあ、あとでいいか。', ending: 'ユズ、用心棒の仕事は今夜で十分だ。明日からは柑橘の仕入れを頼むよ。' },
   mina: { intro: 'ミナ、今夜もよろしく。きみの“ふつう”がいちばん頼りになる。', after: 'ミナ、肩の力を抜いて。次も同じようにやればいい。', ending: 'ミナ、見習いは今夜で卒業だ。明日からはカウンターに立ってもらうよ。' },
   jin:  { intro: 'ジン、一発で決める気だね？ 外したら次はないよ。', after: '相変わらず重い一発だ。…手首は大丈夫かい、ジン？', ending: 'ジン、きみの一発で夜が明けた。…今夜の一杯は、わたしのおごりだ。' },
   soda: { intro: 'ソーダ、走り回るのはいいけど、グラスは割らないでね。', after: '速すぎて見えなかったよ、ソーダ。次の階も駆け抜けて。', ending: 'ソーダ、閉店時間より早く終わらせるとはね。記録更新だ。' },
@@ -687,6 +696,7 @@ const SKILLS = {
   jin:  { name: 'ジン・トニック', desc: '照準の方向に、すべてを貫く巨大な一撃。', need: 16 },
   soda: { name: '炭酸ラッシュ', desc: '5秒間、連射+80%・移動+30%・ダッシュ連発。', need: 20 },
   luna: { name: '月の引力', desc: '照準の位置に巨大なブラックホール。敵を吸い寄せて削る。', need: 18 },
+  yuzu: { name: 'シトラス・スプラッシュ', desc: '照準の方向へ28発の大散弾。反動で後ろに跳び、少しのあいだ無敵。', need: 16 },
   ren:  { name: 'フレア・ショー', desc: '8秒間、レンの分身2人がまわりを回りながら一緒に撃つ。', need: 18 },
   noir: { name: '閉店時間', desc: '敵の弾をすべて消し、敵を3秒凍らせる。2秒無敵。', need: 24 },
 };

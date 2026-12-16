@@ -294,7 +294,7 @@ const UI = (() => {
   }
   function challenges(start, back) {
     const C = Save.data.chal || {};
-    modal({ title: 'チャレンジ', note: `特別なルールで一周する。クリアすると記録が残り、チップが3割増し。強さは「オン・ザ・ロック」。（${CHALLENGES.filter(x => C[x.id]).length} / ${CHALLENGES.length} クリア）`, wide: true,
+    modal({ title: 'チャレンジ', note: `特別なルールで一周する。クリアすると記録が残り、チップが3割増し。強さは「オン・ザ・ロック」。（${CHALLENGES.filter(x => C[x.id]).length} / ${CHALLENGES.length} クリア${Save.data.chars.yuzu ? '' : '・3種類クリアで新しいバーテンダー'}）`, wide: true,
       body: `<div class="cards">${CHALLENGES.map(x => `<button class="card" data-ch="${x.id}" style="border-color:${C[x.id] ? '#7dff6a88' : '#ffffff22'}"><div class="nm">${C[x.id] ? '✓ ' : ''}${esc(x.name)}</div><div class="ds">${esc(x.desc)}</div><div class="pr" style="color:${C[x.id] ? '#7dff6a' : '#a79fc4'}">${C[x.id] ? `クリア ${C[x.id]}回` : '未クリア'}</div></button>`).join('')}</div>`,
       buttons: [{ label: 'もどる', fn: back }] });
     $('mBody').querySelectorAll('.card[data-ch]').forEach(el => el.onclick = () => start(el.dataset.ch));

@@ -73,7 +73,11 @@ const Game = (() => {
       dotAcc: 0, dotT: 0, orbCd: 0, wind: 0, dashA: 0, spin: 0, split: d.split,
       elem: pick(ESS_IDS), rcd: 0, shock: 0, vmark: 0, stun: 0, brittle: 0, bt: rand(1, 2),
     };
-    if (elite) { e.affix = pick(Object.keys(AFFIXES)); if (e.affix === 'hasty') e.speed *= 1.55; }
+    if (elite) {
+      e.affix = pick(Object.keys(AFFIXES).filter(k => (AFFIXES[k].from || 0) <= floor + loop));
+      if (e.affix === 'hasty') e.speed *= 1.55;
+      if (e.affix === 'barrier') { e.shieldMax = e.maxHp * 0.3; e.shield = e.shieldMax; e.shT = 0; }
+    }
     enemies.push(e); return e;
   }
   function queueSpawn(type, elite = false, pos = null) {
@@ -231,7 +235,7 @@ const Game = (() => {
       for (let i = 0; i < 2; i++) dropEss(W / 2 + rand(-40, 40), H / 2 + rand(-30, 30));
       dropCoins(W / 2, H / 2, c);
       later(300, () => UI.banner(`${n}人さばいた！`, `ご祝儀 コイン${c}枚`));
-      if (n >= 30) Ach.give('happy');
+      if (n >= 30) Ach.give('happyHr');
       makeDoors();
     } else if (t === 'combat') {
       for (let i = 0; i < 2; i++) dropEss(W / 2 + rand(-40, 40), H / 2 + rand(-30, 30));
@@ -406,6 +410,11 @@ const Game = (() => {
     if (e.frozen > 0) amount *= 1.5 * (p.s.frozenMul || 1);
     if (e.brittle > 0) amount *= 1.4;
     if (R('nightshade') && e.poison > 0) amount *= 1 + 0.2 * R('nightshade');
+    if (e.shield > 0) {
+      const a = Math.min(e.shield, amount); e.shield -= a; amount -= a; e.shT = 3.5;
+      if (e.shield <= 0) { ring(e.x, e.y, e.r + 24, '#9ecbff'); burst(e.x, e.y, '#9ecbff', 16, 220, 0.4); Audio.S.block(); }
+      if (amount <= 0) { e.flash = 0.06; if (show) num(e.x, e.y - e.r, Math.round(a), '#9ecbff', 13); return; }
+    }
     e.hp -= amount; e.flash = 0.06;
     if (show) num(e.x, e.y - e.r, amount, color || (crit ? '#ffe14a' : '#ffffff'), crit ? 22 : 15);
     if (e.hp <= 0) kill(e);
@@ -604,6 +613,15 @@ const Game = (() => {
     if (e.orbCd > 0) e.orbCd -= dt;
     marks(e, dt);
     if (e.frozen > 0 || e.stun > 0) { e.frozen -= dt; e.stun -= dt; e.vx *= 0.8; e.vy *= 0.8; e.x += e.vx * dt; e.y += e.vy * dt; return; }
+    if (e.affix === 'regen' && !(e.burn > 0) && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.035 * dt);
+    if (e.affix === 'barrier' && e.shield < e.shieldMax) { e.shT -= dt; if (e.shT <= 0) e.shield = Math.min(e.shieldMax, e.shield + e.shieldMax * 0.3 * dt); }
+    if (e.affix === 'summon') { e.smT = (e.smT === undefined ? 3 : e.smT) - dt; if (e.smT <= 0) { e.smT = 5.5 * ef(); if (enemies.filter(o => !o.dead).length + spawns.length < 12) for (let i = 0; i < 2; i++) queueSpawn('mini', false, [clamp(e.x + rand(-50, 50), WALL + 30, W - WALL - 30), clamp(e.y + rand(-50, 50), WALL + 30, H - WALL - 30)]); } }
+    if (e.affix === 'blink') {
+      e.blT = (e.blT === undefined ? 3.5 : e.blT) - dt;
+      if (e.blT < 0.7 && !e.blTo) { let s = null; for (let k = 0; k < 20 && !s; k++) { const a = Math.random() * 6.283, d = rand(140, 210), x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; if (x > WALL + 30 && x < W - WALL - 30 && y > WALL + 30 && y < H - WALL - 30 && !hitsPillar(x, y, e.r)) s = { x, y }; } e.blTo = s || { x: e.x, y: e.y }; }
+      if (e.blTo) warns.push({ circle: true, x: e.blTo.x, y: e.blTo.y, r: e.r + 8, t: dt * 1.5, color: '#c070ff' });
+      if (e.blT <= 0) { burst(e.x, e.y, '#c070ff', 14, 200, 0.4); e.x = e.blTo.x; e.y = e.blTo.y; e.blTo = null; e.blT = 4.5 * ef(); burst(e.x, e.y, '#c070ff', 14, 200, 0.4); Audio.S.zap(); }
+    }
     if (e.affix === 'barrage') { e.bt -= dt; if (e.bt <= 0) { e.bt = 2.2 * ef(); fan(e.x, e.y, Math.atan2(p.y - e.y, p.x - e.x), 5, 0.2, 200 * bspd(), { color: '#ff9f4a' }); } }
     const sm = e.slow > 0 ? 1 - e.slowAmt : 1;
     const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
@@ -1164,7 +1182,7 @@ const Game = (() => {
       const trueEnd = floor === 4;
       Save.data.clears++; Save.data.clearsBy[diff.id] = (Save.data.clearsBy[diff.id] || 0) + 1;
       Ach.give({ soft: 'clearSoft', rock: 'clearRock', straight: 'clearStraight' }[diff.id]);
-      if (runCfg.chal && !loop) { const C = Save.data.chal = Save.data.chal || {}; C[runCfg.chal] = (C[runCfg.chal] || 0) + 1; Ach.give('chal1'); if (CHALLENGES.every(x => C[x.id])) Ach.give('chalAll'); }
+      if (runCfg.chal && !loop) { const C = Save.data.chal = Save.data.chal || {}; C[runCfg.chal] = (C[runCfg.chal] || 0) + 1; Ach.give('chal1'); if (CHALLENGES.every(x => C[x.id])) Ach.give('chalAll'); if (CHALLENGES.filter(x => C[x.id]).length >= 3 && !Save.data.chars.yuzu) { Save.data.chars.yuzu = true; setTimeout(() => UI.banner('ユズが解放された！', 'バーテンダー選びで選べる'), 600); } }
       if (!loop && !runCfg.daily && !runCfg.chal) {
         const hm = Save.data.heatMax || 0;
         if (runCfg.heat >= hm && hm < HEAT_MAX) { Save.data.heatMax = Math.min(HEAT_MAX, runCfg.heat + 1); setTimeout(() => UI.banner(`ラストコール Lv${Save.data.heatMax} 解放`, '強さを選ぶ画面で縛りを足せる'), 1200); }
@@ -1175,7 +1193,7 @@ const Game = (() => {
       recordRun(true);
       if (loop >= 1) Ach.give('loop1');
       if (runTime < 1200 && !loop) Ach.give('fast');
-      if (['jin', 'soda', 'luna', 'noir', 'ren'].includes(charId)) Ach.give(charId);
+      if (['jin', 'soda', 'luna', 'noir', 'ren', 'yuzu'].includes(charId)) Ach.give(charId);
       if (diff.id !== 'soft' && !Save.data.chars.noir) { Save.data.chars.noir = true; setTimeout(() => UI.banner('ノワールが解放された！', '常連カードから選べる'), 400); }
       Save.write();
       Audio.S.win();
@@ -1594,6 +1612,7 @@ const Game = (() => {
       if (!e.boss && e.elem) { ctx.strokeStyle = ESS[e.elem].color; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.ellipse(e.x, e.y + e.r * 0.85, e.r * 0.95 + 2, e.r * 0.38 + 2, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; if (Save.data.settings.glyph) { ctx.fillStyle = ESS[e.elem].color; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(GLYPH[e.elem], e.x + e.r + 6, e.y + e.r * 0.85 + 4); } }
       if (e.boss) Draw.boss(ctx, e, time, p.x, p.y);
       else { ctx.globalAlpha = e.alpha === undefined ? 1 : Math.max(0.1, e.alpha); Draw.enemy(ctx, e, time, p.x, p.y); ctx.globalAlpha = 1; }
+      if (e.shield > 0) { ctx.strokeStyle = '#9ecbff'; ctx.globalAlpha = 0.35 + 0.55 * e.shield / e.shieldMax; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 7, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
       if (e.affix) { const a = AFFIXES[e.affix]; ctx.font = 'bold 12px "M PLUS Rounded 1c", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText(a.name, e.x, e.y - e.r - 16); ctx.fillStyle = a.color; ctx.fillText(a.name, e.x, e.y - e.r - 16); }
       if (e.brittle > 0) { ctx.strokeStyle = '#7dffd0'; ctx.setLineDash([4, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 6, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
       if (e.frozen > 0) { ctx.strokeStyle = '#bdf3ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 3, 0, 7); ctx.stroke(); }
@@ -1764,6 +1783,10 @@ const Game = (() => {
     } else if (charId === 'luna') {
       const x = clamp(input.mx, WALL + 40, W - WALL - 40), y = clamp(input.my, WALL + 40, H - WALL - 40);
       holes.push({ x, y, t: 3.2, max: 3.2, r: 170, tick: 0, big: true }); Audio.S.zap();
+    } else if (charId === 'yuzu') {
+      for (let i = 0; i < 28; i++) { const b = a + rand(-0.55, 0.55), sp = rand(480, 820); pb.push({ x: p.x, y: p.y, vx: Math.cos(b) * sp, vy: Math.sin(b) * sp, r: 6, dmg: st.dmg() * 2.2, life: 0.5, pierce: 2, bounce: 0, homing: 0, hit: [], gen: 1, frac: 0 }); }
+      p.x = clamp(p.x - Math.cos(a) * 70, WALL + 16, W - WALL - 16); p.y = clamp(p.y - Math.sin(a) * 70, WALL + 16, H - WALL - 16);
+      p.inv = Math.max(p.inv, 0.7); burst(p.x, p.y, '#d4ff3d', 30, 300, 0.5); addShake(10); Audio.S.boom();
     } else if (charId === 'ren') {
       p.decoys = (p.decoys || []).filter(q => !q.ren);
       for (let i = 0; i < 2; i++) p.decoys.push({ x: p.x, y: p.y, t: 8, ft: i * 0.1, ren: true, off: i * Math.PI, m: 0.9 });
@@ -1859,6 +1882,9 @@ const Game = (() => {
     night: m => { nightMod = m; },
     room: (fl, type) => { floor = fl; bg = Draw.makeBg(W, H, FLOORS[floor], WALL); enterRoom(type || 'combat'); },
     forceBoss: (fl, k) => { floor = fl; floorBoss = k; bg = Draw.makeBg(W, H, FLOORS[floor], WALL); mode = 'play'; enterRoom('boss'); },
+    elite: (type, affix) => { spawns = []; const e = makeEnemy(type, W / 2, 200, true); if (affix) { e.affix = affix; e.shield = 0; e.shieldMax = 0; if (affix === 'barrier') { e.shieldMax = e.maxHp * 0.3; e.shield = e.shieldMax; e.shT = 0; } } room.state = 'fight'; room.waves = [[]]; room.wave = 0; return { hp: e.hp, sh: e.shield || 0 }; },
+    eliteInfo: () => enemies.filter(e => !e.dead && e.elite).map(e => ({ a: e.affix, hp: Math.round(e.hp), max: Math.round(e.maxHp), sh: Math.round(e.shield || 0), x: Math.round(e.x), y: Math.round(e.y) })),
+    hit: n => { for (const e of enemies) if (!e.dead) damage(e, n); },
     spawnMix: list => { for (const t of list) queueSpawn(t); room.state = 'fight'; room.waves = [[]]; room.wave = 0; },
     ents: () => ({ p: [p.x, p.y], e: enemies.map(e => [e.x, e.y]), b: eb.map(b => [b.x, b.y]) }),
     bossPat: () => (enemies.find(e => e.boss && !e.dead) || {}).pat || '',

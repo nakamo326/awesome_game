@@ -185,13 +185,17 @@ const UI = (() => {
       let inner;
       if (it.kind === 'relic') inner = relicCard(it.rel);
       else if (it.kind === 'heart') inner = `<div class="ic" style="border-color:#ff4f7a;color:#ff4f7a">♥</div><div class="nm">ハート回復</div><div class="ds">ハートを1つ回復する（何度でも）</div>`;
+      else if (it.kind === 'skill') inner = `<div class="ic" style="border-color:#ffc83d;color:#ffc83d">⚡</div><div class="nm">気付けの一杯</div><div class="ds">必殺技のゲージが満タンになる</div>`;
+      else if (it.kind === 'reroll') inner = `<div class="ic" style="border-color:#38f0ff;color:#38f0ff">↻</div><div class="nm">品ぞろえを入れ替える</div><div class="ds">売れ残りのレリックを別のものにする（使うたび高くなる）</div>`;
       else if (it.kind === 'maxhp') inner = `<div class="ic" style="border-color:#ff4f7a;color:#ff4f7a">♡</div><div class="nm">特大グラス</div><div class="ds">最大ハート+1、1回復</div>`;
       else inner = `<div class="ic" style="border-color:${ESS[it.ess].color};color:${ESS[it.ess].color}">${dropHTML(it.ess)}</div><div class="nm">${ESS[it.ess].name}のエッセンス×2</div><div class="ds">${esc(ESS[it.ess].desc)}</div>`;
       const can = !it.sold && p.coins >= it.price;
       return `<button class="card${it.sold ? ' sold' : ''}" data-i="${i}" ${can ? '' : 'aria-disabled="true"'}>${inner}<div class="pr">${it.sold ? '売り切れ' : `¤ ${it.price}`}</div></button>`;
     }).join('')}</div>`;
+    const again = !$('modal').classList.contains('hide') && /ショップ/.test($('mTitle').textContent), sc = $('mPanel').scrollTop, fi = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.i : null;
     modal({ title: 'ショップ「よろず酒屋」', note: `所持コイン ¤ ${p.coins}　/　ハート ${p.hp}/${p.s.maxHp}`, body, wide: true, buttons: [{ label: '店を出る', cls: 'go', fn: leave }] });
     $('mBody').querySelectorAll('.card').forEach(el => el.onclick = () => buy(items[+el.dataset.i]));
+    if (again) { const el = fi != null && $('mBody').querySelector(`.card[data-i="${fi}"]`); if (el) el.focus({ preventScroll: true }); $('mPanel').scrollTop = sc; }
   }
 
   function statsHTML(p) {

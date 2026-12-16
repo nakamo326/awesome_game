@@ -322,14 +322,23 @@ const Game = (() => {
     const e1 = pick(ESS_IDS), e2 = pick(ESS_IDS.filter(k => k !== e1));
     items.push({ kind: 'ess', ess: e1, price: Math.round(7 * pm) }, { kind: 'ess', ess: e2, price: Math.round(7 * pm) });
     items.push({ kind: 'maxhp', price: Math.round(30 * pm) });
+    items.push({ kind: 'skill', price: Math.round(10 * pm) });
+    items.push({ kind: 'reroll', price: Math.round(6 * pm), n: 0 });
     const buy = it => {
       if (it.sold || p.coins < it.price) { Audio.S.deny(); return; }
       if (it.kind === 'heart' && p.hp >= p.s.maxHp) { Audio.S.deny(); return; }
+      if (it.kind === 'skill' && p.sk >= skNeed()) { Audio.S.deny(); return; }
       p.coins -= it.price;
       if (it.kind === 'relic') { giveRelic(it.rel); it.sold = true; }
       else if (it.kind === 'heart') { p.hp = Math.min(p.s.maxHp, p.hp + 1); Audio.S.heal(); }
       else if (it.kind === 'ess') { p.ess[it.ess] += 2; Audio.S.buy(); it.sold = true; }
       else if (it.kind === 'maxhp') { p.s.maxHp += 1; p.hp += 1; Audio.S.heal(); it.sold = true; }
+      else if (it.kind === 'skill') { p.sk = skNeed(); Audio.S.buy(); it.sold = true; }
+      else if (it.kind === 'reroll') {
+        const keep = items.filter(x => x.kind === 'relic' && !x.sold).map(x => x.rel.id);
+        for (const x of items) if (x.kind === 'relic' && !x.sold) { x.rel = rollRelic(null, keep.concat(items.filter(y => y.kind === 'relic').map(y => y.rel.id))); x.price = Math.round(price[x.rel.r] * pm); }
+        it.n++; it.price = Math.round((6 + 4 * it.n) * pm); Audio.S.shake();
+      }
       render();
     };
     const render = () => UI.shop(items, p, buy, () => { UI.close(); mode = 'play'; makeDoors(); });

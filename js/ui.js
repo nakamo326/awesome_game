@@ -135,7 +135,7 @@ const UI = (() => {
         (() => { const ent = Object.entries(p.rec), shown = ent.slice(-4); return shown.map(([id, n]) => { const r = RECIPES.find(x => x.id === id); return r ? `<span class="el" style="color:#ffc83d">★${esc(r.name)}${n > 1 ? '×' + n : ''}</span>` : ''; }).join('') + (ent.length > 4 ? `<span class="el" style="color:#ffc83d">★ほか${ent.length - 4}（P で確認）</span>` : ''); })();
     }
     { const S = SKILLS[Game.charId], k = Math.min(1, p.sk / Game.skNeed()), el = $('skill');
-      if (el.dataset.k !== String(k)) { el.dataset.k = k; el.classList.toggle('ready', k >= 1); $('skFill').style.width = `${k * 100}%`; $('skName').textContent = k >= 1 ? `${S.name}　［${keyName(Save.data.settings.keys.skill)} / Ⓑ］` : S.name; } }
+      if (el.dataset.k !== String(k)) { el.dataset.k = k; el.classList.toggle('ready', k >= 1); $('skFill').style.width = `${k * 100}%`; $('skName').textContent = k >= 1 ? (Game.touch && Game.touch.on ? `${S.name}！` : `${S.name}［${Game.pad && Game.pad.on ? 'Ⓑ' : keyName(Save.data.settings.keys.skill)}］`) : S.name; } }
     if (boss) $('bossFill').style.width = `${Math.max(0, boss.hp / boss.maxHp) * 100}%`;
   }
   function relics(p) {
@@ -444,6 +444,7 @@ const UI = (() => {
     renderMix();
     if (field) { Audio.S.click(); return; }
     lines = STORY[key].slice();
+    if ((key === 'after1' || key === 'after2') && BOSS_LINES[Game.floorBoss]) lines[0] = BOSS_LINES[Game.floorBoss];
     const cl = CHAR_LINES[Game.charId];
     if (cl && key === 'intro') lines.push(cl.intro);
     if (cl && /^after/.test(key)) lines.splice(1, 0, cl.after);

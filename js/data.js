@@ -175,9 +175,9 @@ const ENEMIES = {
 };
 
 const FLOORS = [
-  { name: '酒蔵の地下', tint: ['#1a1209', '#2a1c0d', '#ffb347'], pool: ['slime', 'slime', 'bat', 'spitter', 'charger', 'rat', 'mole'], bosses: ['grog', 'cork'] },
-  { name: '凍れるワインセラー', tint: ['#08121c', '#0e2233', '#6fd8ff'], pool: ['slime', 'bat', 'spitter', 'charger', 'splitter', 'bomber', 'icicle', 'icicle', 'mole', 'shield'], bosses: ['verglas', 'mistral'] },
-  { name: '雷鳴の蒸留塔', tint: ['#120d1c', '#241638', '#ffe14a'], pool: ['bat', 'spitter', 'charger', 'splitter', 'turret', 'wizard', 'bomber', 'drone', 'drone', 'shield', 'healer', 'sniper'], bosses: ['alembic', 'voltec'] },
+  { name: '酒蔵の地下', tint: ['#1a1209', '#2a1c0d', '#ffb347'], pool: ['slime', 'slime', 'bat', 'spitter', 'charger', 'rat', 'mole'], bosses: ['grog', 'cork', 'ratking'] },
+  { name: '凍れるワインセラー', tint: ['#08121c', '#0e2233', '#6fd8ff'], pool: ['slime', 'bat', 'spitter', 'charger', 'splitter', 'bomber', 'icicle', 'icicle', 'mole', 'shield'], bosses: ['verglas', 'mistral', 'rose'] },
+  { name: '雷鳴の蒸留塔', tint: ['#120d1c', '#241638', '#ffe14a'], pool: ['bat', 'spitter', 'charger', 'splitter', 'turret', 'wizard', 'bomber', 'drone', 'drone', 'shield', 'healer', 'sniper'], bosses: ['alembic', 'voltec', 'jukebox'] },
   { name: '虚空のラウンジ', tint: ['#10061a', '#22093a', '#ff3d9a'], pool: ['spitter', 'charger', 'splitter', 'turret', 'wizard', 'bomber', 'ghost', 'ghost', 'shade', 'shade', 'icicle', 'drone', 'healer', 'sniper', 'shield'], bosses: ['lastorder'] },
   { name: 'VIPルーム', tint: ['#140f05', '#2a2008', '#ffd23f'], pool: ['shade', 'ghost', 'drone', 'wizard', 'sniper'], bosses: ['owner'], secret: true },
 ];
@@ -189,6 +189,9 @@ const BOSSES = {
   cork:      { name: 'コルク将軍 ポップ', hp: 1050, r: 34, color: '#e8b06a' },
   mistral:   { name: '凍える酒樽 ミストラル', hp: 1600, r: 40, color: '#8fdcff' },
   voltec:    { name: '雷鳴の指揮者 ボルテック', hp: 2300, r: 30, color: '#fff36a' },
+  ratking:   { name: 'ネズミの親分 チーズ', hp: 1000, r: 36, color: '#d8b070' },
+  rose:      { name: 'デキャンタの貴婦人 ロゼ', hp: 1550, r: 32, color: '#ff7aa8' },
+  jukebox:   { name: 'ジュークボックス・キング', hp: 2250, r: 38, color: '#ff9a3d' },
   owner:     { name: '真夜中のオーナー ネオン', hp: 4800, r: 34, color: '#ffd23f' },
   lastorder: { name: '最後の一杯 ラスト・オーダー', hp: 3600, r: 38, color: '#ff4fa6' },
 };
@@ -205,6 +208,15 @@ const ROOM_TYPES = {
 };
 
 // Bar dialogue. Each entry is a list of lines.
+// the first line after a floor depends on which boss fell
+const BOSS_LINES = {
+  grog: 'おかえり。グロッグ王を倒したって？ あいつ、昔はうちの常連でね。ツケが溜まってたんだ。',
+  cork: 'おかえり。ポップ将軍を抜いたって？ あのコルク、栓を抜かれるのが何より嫌いでね。',
+  ratking: 'おかえり。チーズ親分を追い払ったか。あいつら、酒蔵のつまみを全部かじってたんだ。',
+  verglas: 'ヴェルグラか…。「テイスティングは凍るくらいがちょうどいい」が口癖だった。',
+  mistral: 'ミストラルか…。あの樽、冬になると勝手に店の前まで転がってくるんだ。',
+  rose: 'ロゼ夫人か…。注ぐ所作だけは本当に美しかった。注ぐ先が問題だったけど。',
+};
 const STORY = {
   intro: [
     'いらっしゃい。…と言いたいところだけど、今夜のきみは客じゃなくて“見習い”だったね。',
@@ -476,7 +488,7 @@ const ACHS = [
   { id: 'reactAll', name: 'マッドサイエンティスト', desc: '化学反応をすべて見つける', tips: 40 },
   { id: 'react200', name: '連鎖反応', desc: '1周で化学反応を200回起こす', tips: 30 },
   { id: 'boss1', name: '酒蔵の主を倒せ', desc: 'ボスを初めて倒す', tips: 10 },
-  { id: 'bossAll', name: '全員出禁', desc: '7体すべてのボスを倒す', tips: 60 },
+  { id: 'bossAll', name: '全員出禁', desc: '10体すべてのボスを倒す（隠しボスを除く）', tips: 60 },
   { id: 'nohit', name: '一滴もこぼさない', desc: 'ボス戦をノーダメージで勝つ', tips: 30 },
   { id: 'clearSoft', name: '閉店作業', desc: 'ソフトドリンクでクリア', tips: 20 },
   { id: 'clearRock', name: 'オン・ザ・ロック', desc: 'オン・ザ・ロックでクリア', tips: 40 },
@@ -571,6 +583,7 @@ const ENEMY_DESC = {
   shade: '姿を消して近づき、溜めてから全方向に弾を撃つ。', ghost: '壁も柱もすり抜けてくる。',
 };
 const BOSS_DESC = {
+  ratking: 'B1F の主。ネズミの群れを呼び、尻尾で弾をまき、チーズ爆弾を投げる。', rose: 'B2F の主。ワインを注ぐように弾を流し、渦を巻いた弾を一斉に放つ。', jukebox: 'B3F の主。曲のリズムに合わせた弾の輪と、音符の追尾弾、スピーカーの音波。',
   grog: 'B1F の主。飛び跳ねて着地の衝撃と酒の雨を降らせる。', cork: 'B1F の主。コルクを連射し、突進してくる。',
   verglas: 'B2F の主。氷の弾幕と凍える息。', mistral: 'B2F の主。吹雪と氷の壁で逃げ場を狭める。',
   alembic: 'B3F の主。蒸留器から炎と毒をまき散らす。', voltec: 'B3F の主。雷の線と電気玉、指揮棒の一撃。',

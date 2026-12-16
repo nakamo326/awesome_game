@@ -156,7 +156,7 @@ ul.how b{color:var(--gold)}
 .rel small{color:#a79fc4;font-size:11px;grid-column:2}
 .rel.un{opacity:.5}
 .rank{font-family:"DotGothic16",monospace;font-size:34px;vertical-align:middle;margin-right:8px;text-shadow:0 0 12px currentColor}
-#skill{position:relative;width:15em;height:1.6em;display:flex;align-items:center;border:2px solid #ffffff40;border-radius:8px;background:#0009;overflow:hidden;margin:.35em 0;font-size:.85em}
+#skill{position:relative;width:16em;height:1.6em;display:flex;align-items:center;border:2px solid #ffffff40;border-radius:8px;background:#0009;overflow:hidden;margin:.35em 0;font-size:.85em}
 #skFill{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#38f0ff55,#38f0ffaa);transition:width .2s}
 #skName{position:relative;padding:0 .6em;line-height:1;font-weight:800;white-space:nowrap}
 #skill.ready{border-color:#ffc83d;box-shadow:0 0 12px #ffc83d88;animation:skp 1s infinite}

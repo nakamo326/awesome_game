@@ -706,7 +706,7 @@ const Game = (() => {
     burst(boss.x, boss.y, d.color, 50, 400, 0.9, 4); addShake(10);
   }
 
-  function nextPat(b, list) { b.pat = pick(list.filter(x => x !== b.last)); b.last = b.pat; b.pt = 0; b.step = 0; b.t2 = 0; b.beams = null; b.fired = false; }
+  function nextPat(b, list) { b.pat = pick(list.filter(x => x !== b.last)); b.last = b.pat; b.pt = 0; b.step = 0; b.t2 = 0; b.beams = null; b.fired = false; b.bombs = null; b.lockA = null; b.tgt = null; }
   function bossMoveTo(b, tx, ty, sp, dt) { const dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy); if (d > 2) { b.x += dx / d * Math.min(d, sp * dt); b.y += dy / d * Math.min(d, sp * dt); } }
 
   function updBoss(b, dt) {
@@ -741,12 +741,15 @@ const Game = (() => {
     else if (b.kind === 'mistral') mistral(b, dt, P, a2p, S, col);
     else if (b.kind === 'voltec') voltec(b, dt, P, a2p, S, col);
     else if (b.kind === 'owner') owner(b, dt, P, a2p, S, col);
+    else if (b.kind === 'ratking') ratking(b, dt, P, a2p, S, col);
+    else if (b.kind === 'rose') rose(b, dt, P, a2p, S, col);
+    else if (b.kind === 'jukebox') jukebox(b, dt, P, a2p, S, col);
     else lastorder(b, dt, P, a2p, S, col);
     b.x = clamp(b.x, WALL + b.r, W - WALL - b.r); b.y = clamp(b.y, WALL + b.r, H - WALL - b.r);
     if (!b.air && Math.hypot(p.x - b.x, p.y - b.y) < b.r * 0.85 + p.r) hurtPlayer(1);
   }
   function choosePat(b) {
-    const L = { cork: ['corkVolley', 'charge', 'popRing'], mistral: ['snow', 'iceWall', 'freezeAim'], voltec: ['strike', 'orbs', 'baton'], grog: ['hop', 'spit', 'summon'], verglas: ['spiral', 'lance', 'glide'], alembic: ['arms', 'rain', 'burst', 'turrets'], owner: [['beam', 'rain', 'tips'], ['beam', 'sign', 'mirror', 'rain'], ['sign', 'beam', 'tips', 'mirror', 'rain']][b.phase - 1], lastorder: [['flower', 'lance', 'dashTrail'], ['arms', 'flower', 'summon', 'gapRing'], ['frenzy', 'dashTrail', 'gapRing', 'flower']][b.phase - 1] };
+    const L = { ratking: ['ratPack', 'tail', 'cheese'], rose: ['pour', 'swirl', 'glide'], jukebox: ['beat', 'notes', 'speaker'], cork: ['corkVolley', 'charge', 'popRing'], mistral: ['snow', 'iceWall', 'freezeAim'], voltec: ['strike', 'orbs', 'baton'], grog: ['hop', 'spit', 'summon'], verglas: ['spiral', 'lance', 'glide'], alembic: ['arms', 'rain', 'burst', 'turrets'], owner: [['beam', 'rain', 'tips'], ['beam', 'sign', 'mirror', 'rain'], ['sign', 'beam', 'tips', 'mirror', 'rain']][b.phase - 1], lastorder: [['flower', 'lance', 'dashTrail'], ['arms', 'flower', 'summon', 'gapRing'], ['frenzy', 'dashTrail', 'gapRing', 'flower']][b.phase - 1] };
     nextPat(b, L[b.kind]);
   }
   const done = b => { b.pat = 'idle'; b.pt = 0; b.air = false; b.hop = 0; };
@@ -826,6 +829,66 @@ const Game = (() => {
     } else if (b.pat === 'popRing') {
       bossMoveTo(b, W / 2, H / 2 - 40, 120, dt);
       if (b.pt > 0.7) { b.pt = 0; b.step++; const n = 28, g = Math.floor(rand(0, n)); for (let i = 0; i < n; i++) if (Math.abs(i - g) > 2) shoot(b.x, b.y, i * 6.283 / n, 120 * S, { color: col, r: 7, acc: 0.5 }); Audio.S.ebullet(); if (b.step >= (P > 1 ? 5 : 4)) done(b); }
+    }
+  }
+  function ratking(b, dt, P, a2p, S, col) {
+    if (b.pat === 'ratPack') {
+      bossMoveTo(b, W / 2, 150, 80, dt);
+      if (!b.fired) { b.fired = true; const live = enemies.filter(e => !e.dead && !e.boss).length; if (live < 9) for (let i = 0; i < (P > 1 ? 2 : 1); i++) queueSpawn('rat', false); Audio.S.boss(); ringShot(b.x, b.y, 10, 130 * S, Math.random(), { color: col }); }
+      if (b.pt > 1.4) done(b);
+    } else if (b.pat === 'tail') {
+      bossMoveTo(b, W / 2, H / 2 - 30, 100, dt);
+      b.t2 = (b.t2 || 0) + dt;
+      if (b.t2 > (P > 1 ? 0.075 : 0.1)) { b.t2 = 0; const arms = P > 1 ? 3 : 2; for (let i = 0; i < arms; i++) shoot(b.x, b.y, b.spin * 1.7 + i * 6.283 / arms, 150 * S, { color: '#ffe0a0', r: 6 }); }
+      if (b.pt > 3.2) done(b);
+    } else if (b.pat === 'cheese') {
+      if (!b.bombs) { b.bombs = []; b.step = 0; }
+      const n = P > 1 ? 5 : 3;
+      if (b.step < n && b.pt > b.step * 0.35) { b.step++; b.bombs.push({ x: clamp(p.x + rand(-60, 60), WALL + 40, W - WALL - 40), y: clamp(p.y + rand(-60, 60), WALL + 40, H - WALL - 40), t: 0.95 }); }
+      for (const m of b.bombs) {
+        m.t -= dt; warns.push({ circle: true, x: m.x, y: m.y, r: 52, t: dt * 1.5, color: '#ffd23f' });
+        if (m.t <= 0 && !m.done) { m.done = true; burst(m.x, m.y, '#ffd23f', 24, 260, 0.5); addShake(5); Audio.S.boom(); if (Math.hypot(p.x - m.x, p.y - m.y) < 52) hurtPlayer(1); ringShot(m.x, m.y, P > 1 ? 10 : 8, 140 * S, Math.random(), { color: '#ffd23f', r: 6 }); }
+      }
+      if (b.bombs.length >= n && b.bombs.every(m => m.done)) { b.bombs = null; done(b); }
+    }
+  }
+  function rose(b, dt, P, a2p, S, col) {
+    if (b.pat === 'pour') {
+      if (b.lockA == null) b.lockA = a2p;
+      b.t2 = (b.t2 || 0) + dt;
+      const sweep = b.lockA - 1.1 + 2.2 * Math.min(1, b.pt / 2.2);
+      if (b.t2 > 0.045) { b.t2 = 0; shoot(b.x, b.y, sweep, (200 + Math.sin(b.pt * 12) * 50) * S, { color: '#ff4f7a', r: 6 }); if (P > 1) shoot(b.x, b.y, sweep + Math.PI, 180 * S, { color: '#ffb0c8', r: 5 }); }
+      if (b.pt > 2.3) { b.lockA = null; done(b); }
+    } else if (b.pat === 'swirl') {
+      bossMoveTo(b, W / 2, H / 2 - 60, 120, dt);
+      if (b.pt > 0.25 && b.step < (P > 1 ? 3 : 2)) {
+        b.pt = 0; b.step++;
+        const n = 16, off = Math.random();
+        for (let i = 0; i < n; i++) { const a = off + i * 6.283 / n, x = b.x + Math.cos(a) * 70, y = b.y + Math.sin(a) * 70; eb.push({ x, y, vx: Math.cos(a + 1.57) * 40, vy: Math.sin(a + 1.57) * 40, r: 6, color: '#ffb0c8', life: 6, delay: 0.9 + b.step * 0.25, dA: Math.atan2(p.y - y, p.x - x), dS: 230 * S }); }
+        Audio.S.ebullet();
+      }
+      if (b.step >= (P > 1 ? 3 : 2) && b.pt > 1.6) done(b);
+    } else if (b.pat === 'glide') {
+      if (!b.tgt || Math.hypot(b.tgt[0] - b.x, b.tgt[1] - b.y) < 10) b.tgt = [rand(WALL + 80, W - WALL - 80), rand(WALL + 70, H / 2)];
+      bossMoveTo(b, b.tgt[0], b.tgt[1], 230, dt);
+      b.t2 = (b.t2 || 0) + dt;
+      if (b.t2 > (P > 1 ? 0.12 : 0.18)) { b.t2 = 0; shoot(b.x, b.y, rand(0, 6.283), 50 * S, { color: '#ff9ac0', r: 7, acc: 0.9 }); }
+      if (b.pt > 3.5) { b.tgt = null; done(b); }
+    }
+  }
+  function jukebox(b, dt, P, a2p, S, col) {
+    const beat = P > 1 ? 0.38 : 0.46;
+    if (b.pat === 'beat') {
+      bossMoveTo(b, W / 2, 160, 90, dt);
+      if (b.pt > beat) { b.pt = 0; b.step++; const n = 22, g = (b.step * 5) % n; for (let i = 0; i < n; i++) if (Math.abs(i - g) > 1) shoot(b.x, b.y, i * 6.283 / n + (b.step % 2) * 0.14, 150 * S, { color: ['#ff6a3d', '#ffe14a', '#38f0ff', '#ff4fa6'][b.step % 4], r: 6 }); Audio.S.ebullet(); if (b.step >= (P > 1 ? 8 : 6)) done(b); }
+    } else if (b.pat === 'notes') {
+      if (b.pt > 0.3 && b.step < (P > 1 ? 8 : 6)) { b.pt = 0; b.step++; shoot(b.x, b.y, a2p + rand(-1.2, 1.2), 150 * S, { color: '#ffe14a', r: 8, turn: 1.3, life: 4 }); Audio.S.ebullet(); }
+      if (b.step >= (P > 1 ? 8 : 6) && b.pt > 1.2) done(b);
+    } else if (b.pat === 'speaker') {
+      if (!b.beams) { const n = P > 1 ? 5 : 3; b.beams = []; for (let i = 0; i < n; i++) b.beams.push(a2p + (i - (n - 1) / 2) * 0.42); }
+      if (b.pt < 0.8) for (const a of b.beams) warns.push({ line: true, x: b.x, y: b.y, a, len: 900, t: dt * 1.5, color: col });
+      else if (!b.fired) { b.fired = true; for (const a of b.beams) for (let k = 0; k < 10; k++) eb.push({ x: b.x, y: b.y, vx: 0, vy: 0, r: 6, color: col, life: 6, delay: k * 0.05, dA: a, dS: 330 * S }); addShake(6); Audio.S.zap(); }
+      if (b.pt > 1.8) done(b);
     }
   }
   function mistral(b, dt, P, a2p, S, col) {
@@ -925,7 +988,7 @@ const Game = (() => {
     p.kills++; p.bosses++;
     const bk = Save.data.stats.bossKilled = Save.data.stats.bossKilled || [];
     if (!bk.includes(b.kind)) { bk.push(b.kind); Save.write(); }
-    Ach.give('boss1'); if (bk.filter(k => k !== 'owner').length >= 7) Ach.give('bossAll'); if (b.kind === 'owner') Ach.give('vip');
+    Ach.give('boss1'); if (Object.keys(BOSSES).every(k => k === 'owner' || bk.includes(k))) Ach.give('bossAll'); if (b.kind === 'owner') Ach.give('vip');
     if (!room.hit) Ach.give('nohit');
     for (const x of eb) burst(x.x, x.y, b.color, 1, 60, 0.3);
     eb = []; boss = null; UI.bossBar(null);
@@ -1708,7 +1771,7 @@ const Game = (() => {
   tBtn('tAuto', () => { if (mode !== 'play') return; input.auto = !input.auto; UI.banner(input.auto ? 'オート射撃 ON（自動で狙う）' : 'オート射撃 OFF', '', 0.8); });
   window.addEventListener('touchstart', () => { if (!touch.on) { touch.on = true; document.body.classList.add('touchUI'); } }, { passive: true, capture: true });
   window.addEventListener('pointermove', e => { if (touch.on && e.pointerType === 'mouse' && (e.movementX || e.movementY)) { touch.on = false; touch.lx = touch.ly = 0; touch.fire = false; document.body.classList.remove('touchUI'); } });
-  api.touch = touch;
+  api.touch = touch; api.pad = pad;
   cv.addEventListener('mousedown', e => { Audio.init(); toCanvas(e); if (e.button === 0) input.down = true; if (e.button === 2) input.right = true; });
   window.addEventListener('mouseup', e => { if (e.button === 0) input.down = false; if (e.button === 2) input.right = false; });
   cv.addEventListener('contextmenu', e => e.preventDefault());
@@ -1731,6 +1794,7 @@ const Game = (() => {
 
   Object.defineProperties(api, {
     p: { get: () => p },
+    floorBoss: { get: () => floorBoss },
     diff: { get: () => diff },
     floor: { get: () => floor },
     charId: { get: () => charId },
@@ -1752,6 +1816,7 @@ const Game = (() => {
     forceBoss: (fl, k) => { floor = fl; floorBoss = k; bg = Draw.makeBg(W, H, FLOORS[floor], WALL); mode = 'play'; enterRoom('boss'); },
     spawnMix: list => { for (const t of list) queueSpawn(t); room.state = 'fight'; room.waves = [[]]; room.wave = 0; },
     ents: () => ({ p: [p.x, p.y], e: enemies.map(e => [e.x, e.y]), b: eb.map(b => [b.x, b.y]) }),
+    bossPat: () => (enemies.find(e => e.boss && !e.dead) || {}).pat || '',
     en: () => enemies.filter(e => !e.dead).map(e => ({ type: e.type, state: e.state, hp: e.hp, maxHp: e.maxHp, air: e.air, x: e.x, y: e.y })),
   };
   return api;

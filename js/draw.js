@@ -288,6 +288,32 @@ const Draw = (() => {
       eyes(ctx, 0, -r * 0.7, dx, dy, r * 0.17, r * 0.1, true);
       const ba = Math.sin(t * 4) * 0.9 - 0.6; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(r * 0.6, 0); ctx.lineTo(r * 0.6 + Math.cos(ba) * r * 1.1, Math.sin(ba) * r * 1.1); ctx.stroke();
       if (Math.floor(t * 10) % 2) glowAt(ctx, '#fff36a', r * 0.6 + Math.cos(ba) * r * 1.1, Math.sin(ba) * r * 1.1, 14);
+    } else if (b.kind === 'ratking') {
+      ctx.beginPath(); ctx.ellipse(0, r * 0.15, r * 1.05, r * 0.85, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(-r * 0.75, -r * 0.6, r * 0.38, 0, 7); ctx.arc(r * 0.75, -r * 0.6, r * 0.38, 0, 7); ctx.fill();
+      ctx.fillStyle = '#e8a0a0'; ctx.beginPath(); ctx.arc(-r * 0.75, -r * 0.6, r * 0.22, 0, 7); ctx.arc(r * 0.75, -r * 0.6, r * 0.22, 0, 7); ctx.fill();
+      ctx.fillStyle = '#f0d8b8'; ctx.beginPath(); ctx.ellipse(0, r * 0.25, r * 0.45, r * 0.3, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ff7aa0'; ctx.beginPath(); ctx.arc(0, r * 0.12, r * 0.1, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.5; for (const s of [-1, 1]) for (const k of [-0.1, 0.05]) { ctx.beginPath(); ctx.moveTo(s * r * 0.15, r * (0.2 + k)); ctx.lineTo(s * r * 0.7, r * (0.1 + k * 2)); ctx.stroke(); }
+      eyes(ctx, 0, -r * 0.2, dx, dy, r * 0.3, r * 0.14, true);
+      ctx.fillStyle = '#ffcf3d'; ctx.beginPath(); ctx.moveTo(-r * 0.4, -r * 0.7); ctx.lineTo(-r * 0.4, -r * 1.05); ctx.lineTo(-r * 0.2, -r * 0.85); ctx.lineTo(0, -r * 1.15); ctx.lineTo(r * 0.2, -r * 0.85); ctx.lineTo(r * 0.4, -r * 1.05); ctx.lineTo(r * 0.4, -r * 0.7); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = c; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(r * 0.9, r * 0.5); ctx.quadraticCurveTo(r * 1.6, r * 0.6 + Math.sin(t * 6) * 10, r * 1.5, -r * 0.2); ctx.stroke();
+      ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.moveTo(-r * 1.4, r * 0.7); ctx.lineTo(-r * 0.9, r * 0.45); ctx.lineTo(-r * 0.9, r * 0.85); ctx.closePath(); ctx.fill();
+    } else if (b.kind === 'rose') {
+      ctx.beginPath(); ctx.moveTo(-r * 0.25, -r * 1.2); ctx.lineTo(r * 0.25, -r * 1.2); ctx.lineTo(r * 0.25, -r * 0.5); ctx.quadraticCurveTo(r * 1.1, -r * 0.1, r * 0.9, r * 0.7); ctx.quadraticCurveTo(0, r * 1.15, -r * 0.9, r * 0.7); ctx.quadraticCurveTo(-r * 1.1, -r * 0.1, -r * 0.25, -r * 0.5); ctx.closePath();
+      ctx.globalAlpha *= 0.55; ctx.fillStyle = '#ffe0ec'; ctx.fill(); ctx.globalAlpha /= 0.55;
+      ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-r * 0.95, r * 0.35 + Math.sin(t * 3) * 3); ctx.quadraticCurveTo(0, r * 0.2 - Math.sin(t * 3) * 3, r * 0.95, r * 0.35 + Math.sin(t * 3) * 3); ctx.quadraticCurveTo(r * 0.9, r * 0.75, 0, r * 1.05); ctx.quadraticCurveTo(-r * 0.9, r * 0.75, -r * 0.95, r * 0.35); ctx.fill();
+      ctx.fillStyle = '#7a1d3e'; ctx.beginPath(); ctx.arc(0, -r * 1.3, r * 0.3, 0, 7); ctx.fill();
+      eyes(ctx, 0, r * 0.15, dx, dy, r * 0.25, r * 0.12);
+      ctx.fillStyle = '#ff4f7a'; for (let i = 0; i < 3; i++) { const a = t * 1.5 + i * 2.1; ctx.beginPath(); ctx.ellipse(Math.cos(a) * r * 1.25, Math.sin(a) * r * 0.5 - r * 0.2, 5, 3, a, 0, 7); ctx.fill(); }
+    } else if (b.kind === 'jukebox') {
+      ctx.beginPath(); ctx.moveTo(-r, r); ctx.lineTo(-r, -r * 0.3); ctx.arc(0, -r * 0.3, r, Math.PI, 0); ctx.lineTo(r, r); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#1a1226'; ctx.beginPath(); ctx.moveTo(-r * 0.75, r * 0.2); ctx.lineTo(-r * 0.75, -r * 0.3); ctx.arc(0, -r * 0.3, r * 0.75, Math.PI, 0); ctx.lineTo(r * 0.75, r * 0.2); ctx.closePath(); ctx.fill();
+      const cols = ['#ff6a3d', '#ffe14a', '#38f0ff', '#ff4fa6', '#7dff6a'];
+      for (let i = 0; i < 5; i++) { ctx.fillStyle = cols[(i + Math.floor(t * 6)) % 5]; ctx.fillRect(-r * 0.6 + i * r * 0.26, -r * 0.55 - Math.abs(Math.sin(t * 8 + i)) * r * 0.35, r * 0.18, r * 0.12 + Math.abs(Math.sin(t * 8 + i)) * r * 0.35); }
+      ctx.fillStyle = '#2a1a3a'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * r * 0.5, r * 0.6, r * 0.28, 0, 7); ctx.fill(); }
+      ctx.strokeStyle = c; ctx.lineWidth = 2; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * r * 0.5, r * 0.6, r * (0.12 + Math.abs(Math.sin(t * 10)) * 0.1), 0, 7); ctx.stroke(); }
+      eyes(ctx, 0, r * 0.05, dx, dy, r * 0.22, r * 0.1, true);
     } else if (b.kind === 'owner') {
       // the owner: tall top hat with a colour-cycling neon band, tuxedo, cane
       const hue = ['#ff6a3d', '#6fd8ff', '#ffe14a', '#7dff6a', '#c070ff'][Math.floor(t * 3) % 5];

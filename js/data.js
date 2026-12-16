@@ -168,14 +168,18 @@ const ENEMIES = {
   drone:   { name: '蒸留ドローン', hp: 38, r: 12, speed: 120, cost: 3, color: '#ffd84a', ai: 'drone' },
   shade:   { name: '影のバーテンダー', hp: 46, r: 13, speed: 60, cost: 3, color: '#9a5cff', ai: 'shade' },
   ghost:   { name: 'ゆうれいグラス', hp: 34, r: 13, speed: 95, cost: 2, color: '#a8f4ff', ai: 'ghost' },
+  mole:    { name: 'コルクモグラ', hp: 30, r: 13, speed: 170, cost: 2, color: '#c98a52', ai: 'mole' },
+  shield:  { name: 'コースター盾兵', hp: 52, r: 14, speed: 62, cost: 3, color: '#8fb4ff', ai: 'shield' },
+  healer:  { name: 'ソーダの癒し手', hp: 34, r: 12, speed: 80, cost: 3, color: '#7dffb0', ai: 'healer' },
+  sniper:  { name: 'ライフル瓶', hp: 30, r: 12, speed: 70, cost: 3, color: '#ff6a6a', ai: 'sniper' },
 };
 
 const FLOORS = [
-  { name: '酒蔵の地下', tint: ['#1a1209', '#2a1c0d', '#ffb347'], pool: ['slime', 'slime', 'bat', 'spitter', 'charger', 'rat'], bosses: ['grog', 'cork'] },
-  { name: '凍れるワインセラー', tint: ['#08121c', '#0e2233', '#6fd8ff'], pool: ['slime', 'bat', 'spitter', 'charger', 'splitter', 'bomber', 'icicle', 'icicle'], bosses: ['verglas', 'mistral'] },
-  { name: '雷鳴の蒸留塔', tint: ['#120d1c', '#241638', '#ffe14a'], pool: ['bat', 'spitter', 'charger', 'splitter', 'turret', 'wizard', 'bomber', 'drone', 'drone'], bosses: ['alembic', 'voltec'] },
-  { name: '虚空のラウンジ', tint: ['#10061a', '#22093a', '#ff3d9a'], pool: ['spitter', 'charger', 'splitter', 'turret', 'wizard', 'bomber', 'ghost', 'ghost', 'shade', 'shade', 'icicle', 'drone'], bosses: ['lastorder'] },
-  { name: 'VIPルーム', tint: ['#140f05', '#2a2008', '#ffd23f'], pool: ['shade', 'ghost', 'drone', 'wizard'], bosses: ['owner'], secret: true },
+  { name: '酒蔵の地下', tint: ['#1a1209', '#2a1c0d', '#ffb347'], pool: ['slime', 'slime', 'bat', 'spitter', 'charger', 'rat', 'mole'], bosses: ['grog', 'cork'] },
+  { name: '凍れるワインセラー', tint: ['#08121c', '#0e2233', '#6fd8ff'], pool: ['slime', 'bat', 'spitter', 'charger', 'splitter', 'bomber', 'icicle', 'icicle', 'mole', 'shield'], bosses: ['verglas', 'mistral'] },
+  { name: '雷鳴の蒸留塔', tint: ['#120d1c', '#241638', '#ffe14a'], pool: ['bat', 'spitter', 'charger', 'splitter', 'turret', 'wizard', 'bomber', 'drone', 'drone', 'shield', 'healer', 'sniper'], bosses: ['alembic', 'voltec'] },
+  { name: '虚空のラウンジ', tint: ['#10061a', '#22093a', '#ff3d9a'], pool: ['spitter', 'charger', 'splitter', 'turret', 'wizard', 'bomber', 'ghost', 'ghost', 'shade', 'shade', 'icicle', 'drone', 'healer', 'sniper', 'shield'], bosses: ['lastorder'] },
+  { name: 'VIPルーム', tint: ['#140f05', '#2a2008', '#ffd23f'], pool: ['shade', 'ghost', 'drone', 'wizard', 'sniper'], bosses: ['owner'], secret: true },
 ];
 
 const BOSSES = {
@@ -553,6 +557,8 @@ const CHAR_LINES = {
 
 // ---------- compendium text ----------
 const ENEMY_DESC = {
+  mole: '地中を進んで足元から飛び出し、弾をまく。出ている間だけ攻撃が当たる。', shield: '正面のコースターで弾を防ぐ。回り込むか、爆発や貫通で崩そう。',
+  healer: '離れた所から仲間の体力を回復する。最初に狙うべき相手。', sniper: '赤い予告線のあとに、速い一発を撃つ。線から外れよう。',
   slime: 'まっすぐ寄ってくる。いちばん基本の酒の精。', bat: 'ふらふら飛び回り、急に近づいてくる。', spitter: '溜めてから弾を吐く。溜めの間がチャンス。',
   charger: '赤い線の方向に突進する。横に避けよう。', splitter: '倒すと小さなゼリーに分かれる。', mini: '分裂ゼリーのかけら。素早い。',
   turret: '動かないが、回転しながら弾をまき散らす。', wizard: '消えては現れ、扇状に弾を撃つ。', bomber: '近づいて自爆する。離れて撃て。',

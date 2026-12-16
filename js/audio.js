@@ -58,6 +58,7 @@ const Audio = (() => {
     },
     hit() { if (throttle('hit', 35)) return; tone(300 + Math.random() * 80, 0.05, 'triangle', 0.12, 0.6); },
     crit() { if (throttle('crit', 60)) return; tone(1400, 0.08, 'square', 0.08, 0.6); tone(2100, 0.06, 'triangle', 0.06, 0.8, sfxBus, 0.02); },
+    block() { if (throttle('block', 70)) return; tone(900, 0.05, 'square', 0.05, 0.7); tone(1300, 0.04, 'triangle', 0.04, 0.9); },
     kill() { if (throttle('kill', 40)) return; noise(0.18, 0.25, 900, 0.8); tone(200, 0.15, 'sawtooth', 0.08, 0.4); },
     boom() { if (throttle('boom', 70)) return; noise(0.35, 0.45, 300, 0.6); tone(90, 0.3, 'sine', 0.3, 0.4); },
     zap() { if (throttle('zap', 70)) return; noise(0.08, 0.2, 4000, 3); tone(1800, 0.07, 'sawtooth', 0.05, 0.3); },

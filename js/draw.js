@@ -176,6 +176,43 @@ const Draw = (() => {
       ctx.beginPath(); ctx.moveTo(-r, r); ctx.quadraticCurveTo(-r * 1.1, -r * 0.6, 0, -r * 1.1); ctx.quadraticCurveTo(r * 1.1, -r * 0.6, r, r); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#ff3d9a'; ctx.fillRect(-3, -r * 0.2, 6, 3);
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-r * 0.3 + dx * 2, -r * 0.55, 2, 0, 7); ctx.arc(r * 0.3 + dx * 2, -r * 0.55, 2, 0, 7); ctx.fill();
+    } else if (k === 'mole') {
+      if (e.state === 'under') {
+        ctx.fillStyle = '#5a3a1a'; ctx.beginPath(); ctx.ellipse(0, r * 0.5, r * 1.1, r * 0.45, 0, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#7a5228'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(Math.cos(ph * 5 + i * 2) * r * 0.6, r * 0.3, 2.5, 0, 7); ctx.fill(); }
+      } else {
+        const up = e.state === 'pop' ? 0.4 : 1;
+        ctx.fillStyle = '#5a3a1a'; ctx.beginPath(); ctx.ellipse(0, r * 0.6, r * 1.2, r * 0.4, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(0, r * 0.6 - r * up, r * 0.85, r * up + 1, 0, Math.PI, 0); ctx.fill();
+        if (up > 0.5) {
+          ctx.fillStyle = '#f0c8a0'; ctx.beginPath(); ctx.ellipse(0, -r * 0.05, r * 0.35, r * 0.22, 0, 0, 7); ctx.fill();
+          ctx.fillStyle = '#ff7aa0'; ctx.beginPath(); ctx.arc(0, -r * 0.12, 2.6, 0, 7); ctx.fill();
+          ctx.fillStyle = '#d8c3a0'; ctx.fillRect(-r * 0.5, -r * 0.9, r, r * 0.25); // cork hat
+          eyes(ctx, 0, -r * 0.45, dx, dy, r * 0.3, 2.2, true);
+        }
+      }
+    } else if (k === 'shield') {
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+      eyes(ctx, 0, -r * 0.2, dx, dy, r * 0.3, 2.5, true);
+      const f = e.face === undefined ? Math.atan2(dy, dx) : e.face;
+      ctx.rotate(f);
+      ctx.strokeStyle = e.frozen > 0 || e.stun > 0 ? '#ffffff55' : '#e8f0ff'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(0, 0, r + 7, -1.0, 1.0); ctx.stroke();
+      ctx.strokeStyle = '#8fb4ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, r + 7, -0.8, 0.8); ctx.stroke();
+      ctx.lineCap = 'butt';
+    } else if (k === 'healer') {
+      ctx.translate(0, Math.sin(ph * 2.5) * 2);
+      ctx.beginPath(); ctx.roundRect(-r * 0.6, -r * 0.6, r * 1.2, r * 1.6, 5); ctx.fill();
+      ctx.fillRect(-r * 0.25, -r * 1.2, r * 0.5, r * 0.7);
+      ctx.fillStyle = '#ffffffcc'; ctx.fillRect(-2, -r * 0.1, 4, r * 0.8); ctx.fillRect(-r * 0.35, r * 0.2, r * 0.7, 4);
+      if (e.state === 'cast') glowAt(ctx, '#7dffb0', 0, 0, r * 2.2);
+      eyes(ctx, 0, -r * 0.35, dx, dy, r * 0.28, 2.2);
+    } else if (k === 'sniper') {
+      const a = e.state === 'aim' && e.aimA !== undefined ? e.aimA : Math.atan2(dy, dx);
+      ctx.beginPath(); ctx.roundRect(-r * 0.55, -r * 0.7, r * 1.1, r * 1.6, 4); ctx.fill();
+      ctx.save(); ctx.rotate(a); ctx.fillStyle = '#3a1a1a'; ctx.fillRect(r * 0.2, -2.5, r * 1.6, 5); ctx.fillStyle = '#ff3355'; ctx.fillRect(r * 0.5, -5, 5, 3); ctx.restore();
+      ctx.fillStyle = '#1a0808'; ctx.fillRect(-r * 0.55, -r * 0.35, r * 1.1, 4);
+      ctx.fillStyle = e.state === 'aim' ? '#ffffff' : '#ff3355'; ctx.beginPath(); ctx.arc(dx * 3, -r * 0.33, 2.2, 0, 7); ctx.fill();
     } else if (k === 'ghost') {
       ctx.globalAlpha = 0.45 + Math.sin(ph * 3) * 0.25;
       ctx.beginPath(); ctx.moveTo(-r, -r * 0.8); ctx.quadraticCurveTo(0, r * 0.9, r, -r * 0.8); ctx.closePath(); ctx.fill();

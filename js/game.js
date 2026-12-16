@@ -627,6 +627,51 @@ const Game = (() => {
         else { mx = ux * 0.6; my = uy * 0.6; if (e.t <= 0) { e.state = 'fade'; e.t = 0.35; } }
         break;
       }
+      case 'mole': {
+        if (e.state === 'walk') { e.state = 'under'; e.t = rand(1.4, 2.2); }
+        if (e.state === 'under') {
+          e.air = true; e.inv = 0.2; mx = ux; my = uy;
+          if (Math.random() < 0.25) particle(e.x + rand(-8, 8), e.y + 6, rand(-30, 30), rand(-50, -20), '#8a5a2a', 0.4, 2.5);
+          if (e.t <= 0 || d < 70) { e.state = 'pop'; e.t = 0.5; e.air = false; e.inv = 0; }
+        } else if (e.state === 'pop') {
+          mx = 0; my = 0; e.vx *= 0.7; e.vy *= 0.7;
+          warns.push({ circle: true, x: e.x, y: e.y, r: 34, t: dt * 1.5, color: '#c98a52' });
+          if (e.t <= 0) { e.state = 'up'; e.air = false; e.inv = 0; e.t = 1.7; burst(e.x, e.y, '#8a5a2a', 14, 160, 0.4); ringShot(e.x, e.y, e.elite ? 12 : 7, 150 * bspd(), Math.random(), { color: '#e0a060' }); }
+        } else { mx = 0; my = 0; if (e.t <= 0) { e.state = 'under'; e.t = rand(1.6, 2.4) * ef(); burst(e.x, e.y, '#8a5a2a', 10, 120, 0.3); } }
+        break;
+      }
+      case 'shield': {
+        const want = Math.atan2(dy, dx); if (e.face === undefined) e.face = want;
+        let da = want - e.face; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283;
+        e.face += clamp(da, -1.5 * dt, 1.5 * dt);
+        mx = Math.cos(e.face) * 0.75; my = Math.sin(e.face) * 0.75;
+        if (e.t <= 0) { e.t = rand(2.6, 3.4) * ef(); if (d < 320) fan(e.x, e.y, e.face, e.elite ? 5 : 3, 0.18, 190 * bspd(), { color: '#8fb4ff' }); }
+        break;
+      }
+      case 'healer': {
+        let cx = 0, cy = 0, n = 0; for (const o of enemies) if (o !== e && !o.dead && !o.boss) { cx += o.x; cy += o.y; n++; }
+        const tx = n ? cx / n - ux * 90 : e.x - ux * 100, ty = n ? cy / n - uy * 90 : e.y - uy * 100;
+        const hx = tx - e.x, hy = ty - e.y, hd = Math.hypot(hx, hy) || 1; mx = hx / hd; my = hy / hd; if (hd < 20) { mx *= 0.2; my *= 0.2; }
+        if (d < 160) { mx = -ux; my = -uy; }
+        if (e.state === 'cast') { mx *= 0.1; my *= 0.1; if (Math.random() < 0.5) particle(e.x + rand(-14, 14), e.y + 8, 0, -60, '#7dffb0', 0.5, 2.5); if (e.t <= 0) {
+          e.state = 'walk'; e.t = rand(3.2, 4) * ef(); ring(e.x, e.y, 170, '#7dffb0', 0.5); Audio.S.heal();
+          for (const o of enemies) if (!o.dead && !o.boss && Math.hypot(o.x - e.x, o.y - e.y) < 170 + o.r && o.hp < o.maxHp) { const h = o.maxHp * (o === e ? 0.1 : 0.25) * (e.elite ? 1.5 : 1); o.hp = Math.min(o.maxHp, o.hp + h); num(o.x, o.y - o.r, '+' + Math.round(h), '#7dffb0', 14); }
+        } }
+        else if (e.t <= 0) { e.state = 'cast'; e.t = 0.8; }
+        break;
+      }
+      case 'sniper': {
+        if (e.state === 'aim') {
+          mx = 0; my = 0; e.vx *= 0.8; e.vy *= 0.8;
+          if (e.t > 0.35) e.aimA = Math.atan2(dy, dx);
+          warns.push({ line: true, x: e.x, y: e.y, a: e.aimA, len: 900, t: dt * 1.5, color: e.t > 0.35 ? '#ff6a6a' : '#ffffff' });
+          if (e.t <= 0) { e.state = 'walk'; e.t = rand(2.4, 3.2) * ef(); shoot(e.x, e.y, e.aimA, 560 * bspd(), { color: '#ff3355', r: 6 }); if (e.elite) { shoot(e.x, e.y, e.aimA + 0.12, 560 * bspd(), { color: '#ff3355', r: 6 }); shoot(e.x, e.y, e.aimA - 0.12, 560 * bspd(), { color: '#ff3355', r: 6 }); } Audio.S.ebullet(); }
+        } else {
+          if (d < 260) { mx = -ux; my = -uy; } else if (d > 380) { mx = ux; my = uy; } else { mx = -uy * 0.6; my = ux * 0.6; }
+          if (e.t <= 0) { e.state = 'aim'; e.t = 1.1; }
+        }
+        break;
+      }
       case 'ghost': {
         mx = ux; my = uy;
         if (e.t <= 0) { e.t = rand(2.5, 3.5) * ef(); ringShot(e.x, e.y, e.elite ? 10 : 6, 120 * bspd(), Math.random(), { color: '#a8f4ff' }); }
@@ -639,7 +684,7 @@ const Game = (() => {
     }
     e.x += e.vx * dt; e.y += e.vy * dt;
     // contact
-    if (e.state !== 'fade' && !(e.ai === 'shade' && e.state === 'fade') && d < e.r * 0.8 + p.r + 4) hurtPlayer(1);
+    if (e.state !== 'fade' && !e.air && e.state !== 'pop' && d < e.r * 0.8 + p.r + 4) hurtPlayer(1);
   }
 
   // ---------- bosses ----------
@@ -1169,7 +1214,7 @@ const Game = (() => {
     if (pad.on && pad.aimOn) { input.mx = p.x + Math.cos(pad.aim) * 120; input.my = p.y + Math.sin(pad.aim) * 120; }
     if (touch.on) {
       if (touch.aimOn) { input.mx = p.x + Math.cos(touch.aim) * 120; input.my = p.y + Math.sin(touch.aim) * 120; }
-      else { let best = null, bd = 1e9; for (const e of enemies) { if (e.dead) continue; const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd) { bd = d; best = e; } } if (best) { input.mx = best.x; input.my = best.y; } }
+      else { let best = null, bd = 1e9; for (const e of enemies) { if (e.dead || e.air) continue; const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd) { bd = d; best = e; } } if (best) { input.mx = best.x; input.my = best.y; } }
     }
     p.aim = Math.atan2(input.my - p.y, input.mx - p.x);
     if (p.hp <= Math.max(1, Math.floor(p.s.maxHp / 4))) { p.beatT = (p.beatT || 0) - dt; if (p.beatT <= 0) { p.beatT = 0.95; Audio.S.beat(); } }
@@ -1272,6 +1317,10 @@ const Game = (() => {
       for (const e of enemies) {
         if (e.dead || b.hit.includes(e.id) || e.air) continue;
         if (Math.hypot(e.x - b.x, e.y - (b.y)) < e.r + b.r) {
+          if (e.ai === 'shield' && e.face !== undefined && !(e.frozen > 0) && !(e.stun > 0) && b.kind !== 'fireball') {
+            let da = Math.atan2(b.y - e.y, b.x - e.x) - e.face; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283;
+            if (Math.abs(da) < 1.05) { b.life = 0; burst(b.x, b.y, '#cfe0ff', 4, 120, 0.2, 2); Audio.S.block(); break; }
+          }
           b.hit.push(e.id); onHit(e, b);
           if (b.pierce > 0) b.pierce--; else { b.life = 0; break; }
         }
@@ -1681,6 +1730,7 @@ const Game = (() => {
     forceBoss: (fl, k) => { floor = fl; floorBoss = k; bg = Draw.makeBg(W, H, FLOORS[floor], WALL); mode = 'play'; enterRoom('boss'); },
     spawnMix: list => { for (const t of list) queueSpawn(t); room.state = 'fight'; room.waves = [[]]; room.wave = 0; },
     ents: () => ({ p: [p.x, p.y], e: enemies.map(e => [e.x, e.y]), b: eb.map(b => [b.x, b.y]) }),
+    en: () => enemies.filter(e => !e.dead).map(e => ({ type: e.type, state: e.state, hp: e.hp, maxHp: e.maxHp, air: e.air, x: e.x, y: e.y })),
   };
   return api;
 })();

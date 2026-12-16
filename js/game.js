@@ -214,14 +214,14 @@ const Game = (() => {
       dropCoins(W / 2, H / 2, 3 + floor);
       makeDoors();
     } else if (t === 'curse') {
-      p.stamps = (p.stamps || 0) + 1; setTimeout(() => UI.banner(`VIPの印 ${Math.min(2, p.stamps)} / 2`, p.stamps >= 2 ? 'ラスト・オーダーの先に、何かがある…' : '呪いを破った証'), 300);
+      p.stamps = (p.stamps || 0) + 1; later(300, () => UI.banner(`VIPの印 ${Math.min(2, p.stamps)} / 2`, p.stamps >= 2 ? 'ラスト・オーダーの先に、何かがある…' : '呪いを破った証'));
       for (let i = 0; i < 3; i++) dropEss(W / 2 + rand(-50, 50), H / 2 + rand(-30, 30));
       dropCoins(W / 2, H / 2, 10 + floor * 3);
-      setTimeout(() => offerRelics(['epic', 'legendary'], '呪いを破った！ 伝説級のレリックを1つ選ぶ', makeDoors), 500);
+      later(500, () => offerRelics(['epic', 'legendary'], '呪いを破った！ 伝説級のレリックを1つ選ぶ', makeDoors));
     } else if (t === 'elite') {
       for (let i = 0; i < 2; i++) dropEss(W / 2 + rand(-40, 40), H / 2 + rand(-30, 30));
       dropCoins(W / 2, H / 2, 6 + floor * 2);
-      setTimeout(() => offerRelics(['rare', 'epic', 'legendary'], 'エリート撃破！ レリックを1つ選ぶ', makeDoors), 500);
+      later(500, () => offerRelics(['rare', 'epic', 'legendary'], 'エリート撃破！ レリックを1つ選ぶ', makeDoors));
     } else if (t === 'boss') {
       // handled by bossDefeated
     } else makeDoors();
@@ -856,14 +856,14 @@ const Game = (() => {
     eb = []; boss = null; UI.bossBar(null);
     for (const e of enemies) if (!e.dead && e !== b) { e.dead = true; burst(e.x, e.y, e.color, 12, 200); }
     hitstop = 0.25; slow = 1.4; addShake(18); Audio.S.boom(); Audio.music(floor);
-    for (let i = 0; i < 6; i++) setTimeout(() => { if (mode === 'play') { explode(b.x + rand(-60, 60), b.y + rand(-60, 60), 70, 0, b.color, null); } }, i * 120);
+    for (let i = 0; i < 6; i++) later(i * 120, () => explode(b.x + rand(-60, 60), b.y + rand(-60, 60), 70, 0, b.color, null));
     burst(b.x, b.y, b.color, 90, 520, 1.2, 5);
     dropCoins(b.x, b.y, 15 + floor * 5);
     for (let i = 0; i < 3; i++) dropEss(b.x + rand(-50, 50), b.y + rand(-30, 30));
     p.hp = Math.min(p.s.maxHp, p.hp + diff.bossHeal);
     UI.banner('撃破！', b.name);
     room.state = 'won';
-    setTimeout(() => {
+    later(1000, () => {
       for (const k of pickups) k.vac = true;
       offerRelics(['rare', 'epic', 'legendary'], 'ボスの宝：レリックを1つ選ぶ', () => {
         room.state = 'clear';
@@ -871,7 +871,7 @@ const Game = (() => {
         if (b.kind === 'lastorder' && (p.stamps || 0) >= 2) { room.doors = [{ type: 'bar', x: W / 2 - 130, y: WALL - 4 }, { type: 'vip', x: W / 2 + 130, y: WALL - 4 }]; UI.banner('VIPルームの扉が開いた', 'VIPの印が2つそろっている'); }
         Audio.S.door();
       });
-    }, 1500);
+    });
   }
 
   // ---------- run flow ----------
@@ -891,6 +891,7 @@ const Game = (() => {
     const dl = runCfg.daily;
     if (dl) charId = dl.char;
     diff = makeDiff(DIFFS[runCfg.d], runCfg.heat, dl && dl.mut);
+    timers = [];
     p = newPlayer(); floor = 0; loop = 0; roomIdx = 0; shopVisited = false; runTime = 0; time = 0;
     const ch = CHAR_BY_ID[charId];
     p.s.maxHp += perk('spare'); p.hp = p.s.maxHp;
@@ -1004,7 +1005,7 @@ const Game = (() => {
   }
   api.runCfg = () => runCfg;
   function gameOver() {
-    mode = 'dead'; slow = 1.6;
+    mode = 'dead'; slow = 1.6; timers = [];
     Audio.S.die();
     const reached = Math.min(floor, 3) + loop * 4 + 1;
     if (reached > Save.data.best) Save.data.best = reached;
@@ -1017,7 +1018,7 @@ const Game = (() => {
         buttons: [{ label: 'もう一杯（再挑戦）', cls: 'big', fn: () => { UI.close(); newRun(); } }, { label: 'タイトルへ', fn: () => { UI.close(); toTitle(); } }] });
     }, 900);
   }
-  function toTitle() { mode = 'title'; UI.hud(false); UI.bossBar(null); UI.showTitle(); Audio.music(4); }
+  function toTitle() { timers = []; mode = 'title'; UI.hud(false); UI.bossBar(null); UI.showTitle(); Audio.music(4); }
 
   window.addEventListener('blur', () => { if (mode === 'play' && !UI.blocking()) pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !UI.blocking()) pause(); });
@@ -1048,6 +1049,15 @@ const Game = (() => {
     for (const s of TUT) if (!done[s.id] && s.when()) { done[s.id] = 1; Save.write(); UI.hint((pad.on && s.pad) || s.text, 6); tutT = 6.5; return; }
   }
 
+  // game-time timers: advance only while playing, dropped on death / title / new run
+  let timers = [];
+  function later(ms, fn) { timers.push({ t: ms / 1000, fn }); }
+  function tickTimers(dt) {
+    if (!timers.length) return;
+    for (const tm of timers) tm.t -= dt;
+    const due = timers.filter(tm => tm.t <= 0); timers = timers.filter(tm => tm.t > 0);
+    for (const tm of due) if (mode === 'play') tm.fn();
+  }
   let achT = 0;
   function achCheck() {
     const D = Save.data;
@@ -1070,6 +1080,7 @@ const Game = (() => {
   // ---------- update ----------
   function update(dt) {
     time += dt; runTime += dt;
+    tickTimers(dt);
     achT -= dt; if (achT <= 0) { achT = 1; achCheck(); }
     if (p.buffT > 0) { p.buffT -= dt; p.dashCdT = Math.min(p.dashCdT, 0.12); if (Math.random() < 0.4) particle(p.x, p.y + 6, rand(-30, 30), rand(-60, -20), '#7dff6a', 0.4, 2.5); }
     if (boss && room.state !== 'won') { p.skBossT += dt; if (p.skBossT > 1.3) { p.skBossT = 0; p.sk = Math.min(skNeed(), p.sk + 1); } }

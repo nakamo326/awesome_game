@@ -153,6 +153,7 @@ const FLOORS = [
   { name: '凍れるワインセラー', tint: ['#08121c', '#0e2233', '#6fd8ff'], pool: ['slime', 'bat', 'spitter', 'charger', 'splitter', 'bomber', 'icicle', 'icicle'], bosses: ['verglas', 'mistral'] },
   { name: '雷鳴の蒸留塔', tint: ['#120d1c', '#241638', '#ffe14a'], pool: ['bat', 'spitter', 'charger', 'splitter', 'turret', 'wizard', 'bomber', 'drone', 'drone'], bosses: ['alembic', 'voltec'] },
   { name: '虚空のラウンジ', tint: ['#10061a', '#22093a', '#ff3d9a'], pool: ['spitter', 'charger', 'splitter', 'turret', 'wizard', 'bomber', 'ghost', 'ghost', 'shade', 'shade', 'icicle', 'drone'], bosses: ['lastorder'] },
+  { name: 'VIPルーム', tint: ['#140f05', '#2a2008', '#ffd23f'], pool: ['shade', 'ghost', 'drone', 'wizard'], bosses: ['owner'], secret: true },
 ];
 
 const BOSSES = {
@@ -162,6 +163,7 @@ const BOSSES = {
   cork:      { name: 'コルク将軍 ポップ', hp: 1050, r: 34, color: '#e8b06a' },
   mistral:   { name: '凍える酒樽 ミストラル', hp: 1600, r: 40, color: '#8fdcff' },
   voltec:    { name: '雷鳴の指揮者 ボルテック', hp: 2300, r: 30, color: '#fff36a' },
+  owner:     { name: '真夜中のオーナー ネオン', hp: 4800, r: 34, color: '#ffd23f' },
   lastorder: { name: '最後の一杯 ラスト・オーダー', hp: 3600, r: 38, color: '#ff4fa6' },
 };
 
@@ -172,7 +174,7 @@ const ROOM_TYPES = {
   shop:     { name: 'ショップ', ic: '¤', color: '#4fe0a0', desc: 'コインで買い物' },
   rest:     { name: '休憩', ic: '♨', color: '#7fc8ff', desc: 'ハート回復' },
   event:    { name: '？？？', ic: '?', color: '#c070ff', desc: '何かが起きる' },
-  curse:    { name: '呪い', ic: '✠', color: '#d8264a', desc: 'ハート1つを払って強敵。伝説級の宝' },
+  curse:    { name: '呪い', ic: '✠', color: '#d8264a', desc: 'ハートを払って強敵。宝とVIPの印' },
   boss:     { name: 'ボス', ic: '♛', color: '#ff2a55', desc: 'フロアの主' },
 };
 
@@ -203,6 +205,17 @@ const STORY = {
     'この店が開いた夜に仕込まれた、最初で最後の一本さ。世界中の夜を閉店させたがってる。',
     'グラスを空けたら、行っておいで。帰ったら一杯おごるよ。',
   ],
+  vip: [
+    '……VIPの印を2つ。まさか本当に集めてくるとはね。',
+    'ラウンジの奥に、もう一枚扉がある。この店の本当の“オーナー”の部屋だ。',
+    '真夜中の騒ぎは、全部あの人の道楽なのさ。…一発、きついのをお見舞いしてきてくれ。',
+  ],
+  trueend: [
+    '……オーナーが、笑いながら帰っていったよ。「いい店になった」ってさ。',
+    'あの人はね、この店を作った最初のバーテンダーなんだ。毎晩、後継ぎを試していたらしい。',
+    'つまり、きみは合格ってこと。今日からこの店の看板は、きみのものだ。',
+    '――ネオン・シェイカー、本日も開店。いらっしゃいませ。',
+  ],
   resume: ['おかえり。続きからだね。', 'グラスは磨いておいたよ。…さあ、続きといこうか。'],
   ending: [
     '…閉店の鐘が鳴らなかった。きみがラスト・オーダーを止めたんだね。',
@@ -232,6 +245,48 @@ const STORY = {
 
 // Mystery events. Each choice: label, cond(p)->bool, run(game)->result text
 const EVENTS = [
+  {
+    title: 'ジュークボックス',
+    text: '壁ぎわで古いジュークボックスが光っている。コインを入れれば一曲かかるらしい。（コイン8枚）',
+    choices: [
+      { label: 'アップテンポ（連射+8%）', cond: g => g.p.coins >= 8, run: g => { g.p.coins -= 8; g.p.s.rateMul *= 1.08; return '速いビートに指が勝手に動く。連射が少し速くなった。'; } },
+      { label: 'バラード（ハート全回復）', cond: g => g.p.coins >= 8, run: g => { g.p.coins -= 8; g.p.hp = g.p.s.maxHp; Audio.S.heal(); return 'しっとりした曲に、疲れが溶けていく。ハートが全回復した。'; } },
+      { label: '叩いてみる', run: g => { if (Math.random() < 0.5) { const k = pick(ESS_IDS); g.p.el[k]++; return `ガン！ …妙な曲が流れ出し、<b>${ESS[k].name}</b> のレベルが1上がった。`; } g.p.coins += 6; return 'ガン！ 釣り銭口からコインが6枚こぼれた。'; } },
+    ],
+  },
+  {
+    title: '迷子の見習い',
+    text: '「ひっく…道に迷っちゃって…」 新人のバーバックが泣いている。',
+    choices: [
+      { label: '雫を2つ分けてあげる', cond: g => ESS_IDS.reduce((a, k) => a + g.p.ess[k], 0) >= 2, run: g => {
+        for (let n = 0; n < 2; n++) { const k = ESS_IDS.filter(x => g.p.ess[x] > 0)[0]; g.p.ess[k]--; }
+        const rel = g.rollRelic(['rare', 'epic']); g.giveRelic(rel); return `「ありがとう！ これ、お礼です」 <b>${rel.name}</b> をもらった。`; } },
+      { label: 'シェイクのコツを教える', run: g => { g.p.sk = 999; return '一緒に練習した。なんだか体が軽い。<b>必殺技のゲージが満タン</b>になった。'; } },
+      { label: '出口を指さす', run: () => '「あっちですね！」 見習いは元気に走っていった。' },
+    ],
+  },
+  {
+    title: '壊れたネオンサイン',
+    text: 'ちかちかと点滅するネオンサイン。配線が剥き出しだ。',
+    choices: [
+      { label: '直す（コイン15枚）', cond: g => g.p.coins >= 15, run: g => { g.p.coins -= 15; g.p.s.crit += 0.06; return 'ネオンが鮮やかに灯った。目が冴える。<b>会心率+6%</b>。'; } },
+      { label: '部品をいただく', run: g => { g.p.coins += 18; if (Math.random() < 0.4 && g.p.hp > 1) { g.hurtPlayer(1, true); return 'バチッ！ 感電した。ハートを1つ失ったが、コイン18枚分の部品を手に入れた。'; } return 'うまく外せた。コイン18枚分の部品を手に入れた。'; } },
+      { label: '放っておく', run: () => 'ネオンは、まだ点滅している。' },
+    ],
+  },
+  {
+    title: 'カクテル占い',
+    text: '紫のフードをかぶった占い師。「グラスの底を覗いてごらん。今夜のきみの運勢が見える」',
+    choices: [
+      { label: '占ってもらう（コイン5枚）', cond: g => g.p.coins >= 5, run: g => {
+        g.p.coins -= 5; const r = Math.random();
+        if (r < 0.12) { const rel = g.rollRelic(['epic', 'legendary']); g.giveRelic(rel); return `「大吉！ 星がきみを選んだ」 <b>${rel.name}</b> が手の中に現れた。`; }
+        if (r < 0.45) { const k = pick(ESS_IDS); g.p.el[k]++; return `「吉。${ESS[k].name}の気がきみに宿る」 ${ESS[k].name}のレベルが1上がった。`; }
+        if (r < 0.8) { g.p.coins += 15; return '「小吉。金運がいい」 足元にコインが15枚落ちていた。'; }
+        return '「凶…でも気にしないで」 何も起きなかった。'; } },
+      { label: '遠慮する', run: () => '「運命は自分でシェイクするもの、か。いい答えだ」' },
+    ],
+  },
   {
     title: '謎のボトル',
     text: '床に、ラベルのないボトルが一本。中身はぼんやり光っている。',
@@ -403,6 +458,7 @@ const ACHS = [
   { id: 'heat8', name: '最後の客', desc: 'ラストコールLv8でクリア', tips: 150 },
   { id: 'daily', name: '本日のおすすめ', desc: '本日のスペシャルをクリア', tips: 40 },
   { id: 'rankS', name: '完璧な一杯', desc: '評価Sでクリア（被弾3回以下・25分以内）', tips: 80 },
+  { id: 'vip', name: 'VIPルームへようこそ', desc: '隠しボス「オーナー」を倒す', tips: 120 },
   { id: 'allChars', name: 'スタッフ全員集合', desc: 'バーテンダーを全員解放する', tips: 30 },
 ];
 
@@ -466,6 +522,7 @@ const BOSS_DESC = {
   verglas: 'B2F の主。氷の弾幕と凍える息。', mistral: 'B2F の主。吹雪と氷の壁で逃げ場を狭める。',
   alembic: 'B3F の主。蒸留器から炎と毒をまき散らす。', voltec: 'B3F の主。雷の線と電気玉、指揮棒の一撃。',
   lastorder: 'B4F の主。三段階で姿を変える、最後の一杯。',
+  owner: 'VIPルームの主。この店を作った最初のバーテンダー。ネオンの光線とチップの雨。',
 };
 
 // ---------- bartender skills (Q / pad B), charged by defeating enemies ----------

@@ -251,6 +251,18 @@ const Draw = (() => {
       eyes(ctx, 0, -r * 0.7, dx, dy, r * 0.17, r * 0.1, true);
       const ba = Math.sin(t * 4) * 0.9 - 0.6; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(r * 0.6, 0); ctx.lineTo(r * 0.6 + Math.cos(ba) * r * 1.1, Math.sin(ba) * r * 1.1); ctx.stroke();
       if (Math.floor(t * 10) % 2) glowAt(ctx, '#fff36a', r * 0.6 + Math.cos(ba) * r * 1.1, Math.sin(ba) * r * 1.1, 14);
+    } else if (b.kind === 'owner') {
+      // the owner: tall top hat with a colour-cycling neon band, tuxedo, cane
+      const hue = ['#ff6a3d', '#6fd8ff', '#ffe14a', '#7dff6a', '#c070ff'][Math.floor(t * 3) % 5];
+      ctx.fillStyle = '#0c0a12'; ctx.beginPath(); ctx.moveTo(-r * 0.95, r); ctx.lineTo(-r * 0.55, -r * 0.2); ctx.lineTo(r * 0.55, -r * 0.2); ctx.lineTo(r * 0.95, r); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f4efe6'; ctx.beginPath(); ctx.moveTo(-r * 0.22, -r * 0.2); ctx.lineTo(0, r * 0.55); ctx.lineTo(r * 0.22, -r * 0.2); ctx.fill();
+      ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-r * 0.2, -r * 0.12); ctx.lineTo(0, -r * 0.02); ctx.lineTo(r * 0.2, -r * 0.12); ctx.lineTo(r * 0.2, r * 0.08); ctx.lineTo(0, -r * 0.02); ctx.lineTo(-r * 0.2, r * 0.08); ctx.fill();
+      ctx.fillStyle = '#1b1626'; ctx.beginPath(); ctx.arc(0, -r * 0.55, r * 0.42, 0, 7); ctx.fill();
+      eyes(ctx, 0, -r * 0.55, dx, dy, r * 0.16, r * 0.09, true);
+      ctx.fillStyle = '#0c0a12'; ctx.fillRect(-r * 0.75, -r * 0.95, r * 1.5, r * 0.14); ctx.fillRect(-r * 0.45, -r * 1.75, r * 0.9, r * 0.82);
+      ctx.fillStyle = hue; ctx.fillRect(-r * 0.45, -r * 1.12, r * 0.9, r * 0.13); glowAt(ctx, hue, 0, -r * 1.05, r * 0.9);
+      ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(r * 0.75, -r * 0.1); ctx.lineTo(r * 1.05, r * 1.0); ctx.stroke();
+      ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(r * 0.75, -r * 0.12, r * 0.12, 0, 7); ctx.fill();
     } else {
       // last order: a living neon bottle with halo rings
       const s = b.spin || 0;

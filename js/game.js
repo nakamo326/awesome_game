@@ -214,6 +214,7 @@ const Game = (() => {
       dropCoins(W / 2, H / 2, 3 + floor);
       makeDoors();
     } else if (t === 'curse') {
+      p.stamps = (p.stamps || 0) + 1; setTimeout(() => UI.banner(`VIPの印 ${Math.min(2, p.stamps)} / 2`, p.stamps >= 2 ? 'ラスト・オーダーの先に、何かがある…' : '呪いを破った証'), 300);
       for (let i = 0; i < 3; i++) dropEss(W / 2 + rand(-50, 50), H / 2 + rand(-30, 30));
       dropCoins(W / 2, H / 2, 10 + floor * 3);
       setTimeout(() => offerRelics(['epic', 'legendary'], '呪いを破った！ 伝説級のレリックを1つ選ぶ', makeDoors), 500);
@@ -250,6 +251,7 @@ const Game = (() => {
     UI.fade(true);
     setTimeout(() => {
       if (d.type === 'bar') { transition = null; toBar(); return; }
+      if (d.type === 'vip') { transition = null; UI.fade(false); UI.openBar('vip', startVip); return; }
       if (d.type !== 'boss') roomIdx++;
       if (d.type === 'shop') shopVisited = true;
       enterRoom(d.type);
@@ -629,7 +631,7 @@ const Game = (() => {
     burst(boss.x, boss.y, d.color, 50, 400, 0.9, 4); addShake(10);
   }
 
-  function nextPat(b, list) { b.pat = pick(list.filter(x => x !== b.last)); b.last = b.pat; b.pt = 0; b.step = 0; b.t2 = 0; }
+  function nextPat(b, list) { b.pat = pick(list.filter(x => x !== b.last)); b.last = b.pat; b.pt = 0; b.step = 0; b.t2 = 0; b.beams = null; b.fired = false; }
   function bossMoveTo(b, tx, ty, sp, dt) { const dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy); if (d > 2) { b.x += dx / d * Math.min(d, sp * dt); b.y += dy / d * Math.min(d, sp * dt); } }
 
   function updBoss(b, dt) {
@@ -647,12 +649,12 @@ const Game = (() => {
     const hpf = b.hp / b.maxHp, a2p = Math.atan2(p.y - b.y, p.x - b.x), S = bspd();
     const col = b.color;
     // phase changes
-    const phases = b.kind === 'lastorder' ? [0.66, 0.33] : [0.5];
+    const phases = b.kind === 'lastorder' || b.kind === 'owner' ? [0.66, 0.33] : [0.5];
     const np = 1 + phases.filter(v => hpf < v).length;
     if (np > b.phase) {
       b.phase = np; b.inv = 1.4; b.pat = 'idle'; b.pt = 0;
       for (const x of eb) burst(x.x, x.y, col, 1, 60, 0.3); eb = [];
-      UI.banner(b.kind === 'lastorder' ? (np === 2 ? '第二杯' : '最後の一滴') : '怒り状態！', b.name);
+      UI.banner(b.kind === 'lastorder' ? (np === 2 ? '第二杯' : '最後の一滴') : b.kind === 'owner' ? (np === 2 ? 'チェイサーをどうぞ' : '閉店の時間だ') : '怒り状態！', b.name);
       addShake(14); Audio.S.boss(); ring(b.x, b.y, 300, col, 0.6);
     }
     const P = b.phase;
@@ -663,12 +665,13 @@ const Game = (() => {
     else if (b.kind === 'cork') cork(b, dt, P, a2p, S, col);
     else if (b.kind === 'mistral') mistral(b, dt, P, a2p, S, col);
     else if (b.kind === 'voltec') voltec(b, dt, P, a2p, S, col);
+    else if (b.kind === 'owner') owner(b, dt, P, a2p, S, col);
     else lastorder(b, dt, P, a2p, S, col);
     b.x = clamp(b.x, WALL + b.r, W - WALL - b.r); b.y = clamp(b.y, WALL + b.r, H - WALL - b.r);
     if (!b.air && Math.hypot(p.x - b.x, p.y - b.y) < b.r * 0.85 + p.r) hurtPlayer(1);
   }
   function choosePat(b) {
-    const L = { cork: ['corkVolley', 'charge', 'popRing'], mistral: ['snow', 'iceWall', 'freezeAim'], voltec: ['strike', 'orbs', 'baton'], grog: ['hop', 'spit', 'summon'], verglas: ['spiral', 'lance', 'glide'], alembic: ['arms', 'rain', 'burst', 'turrets'], lastorder: [['flower', 'lance', 'dashTrail'], ['arms', 'flower', 'summon', 'gapRing'], ['frenzy', 'dashTrail', 'gapRing', 'flower']][b.phase - 1] };
+    const L = { cork: ['corkVolley', 'charge', 'popRing'], mistral: ['snow', 'iceWall', 'freezeAim'], voltec: ['strike', 'orbs', 'baton'], grog: ['hop', 'spit', 'summon'], verglas: ['spiral', 'lance', 'glide'], alembic: ['arms', 'rain', 'burst', 'turrets'], owner: [['beam', 'rain', 'tips'], ['beam', 'sign', 'mirror', 'rain'], ['sign', 'beam', 'tips', 'mirror', 'rain']][b.phase - 1], lastorder: [['flower', 'lance', 'dashTrail'], ['arms', 'flower', 'summon', 'gapRing'], ['frenzy', 'dashTrail', 'gapRing', 'flower']][b.phase - 1] };
     nextPat(b, L[b.kind]);
   }
   const done = b => { b.pat = 'idle'; b.pt = 0; b.air = false; b.hop = 0; };
@@ -785,6 +788,35 @@ const Game = (() => {
     }
   }
 
+  function owner(b, dt, P, a2p, S, col) {
+    const ECOL = ESS_IDS.map(k => ESS[k].color);
+    if (b.pat === 'beam') {
+      // telegraphed neon beams: 1-3 lines, then a dense stream along each line
+      if (!b.beams) { const n = P; b.beams = []; for (let i = 0; i < n; i++) b.beams.push(a2p + (i - (n - 1) / 2) * 0.55); }
+      if (b.pt < 0.8) for (const a of b.beams) warns.push({ line: true, x: b.x, y: b.y, a, len: 1000, t: dt * 1.5, color: col });
+      else if (!b.fired) { b.fired = true; Audio.S.zap(); addShake(6); for (const a of b.beams) for (let i = 0; i < 26; i++) shoot(b.x, b.y, a, (380 + i * 14) * S, { color: '#fff3a0', r: 6 }); }
+      if (b.pt > 1.6) { b.beams = null; b.fired = false; b.step++; b.pt = 0; if (b.step >= (P > 2 ? 3 : 2)) done(b); }
+    } else if (b.pat === 'rain') {
+      bossMoveTo(b, W / 2, 140, 100, dt);
+      if (b.pt > (P > 1 ? 0.5 : 0.7)) {
+        b.pt = 0; b.step++;
+        const n = 18, gap = Math.floor(rand(2, n - 5)), c = ECOL[b.step % 5];
+        for (let i = 0; i < n; i++) { if (i >= gap && i < gap + 3) continue; shoot(WALL + (i + 0.5) * (W - 2 * WALL) / n, WALL + 4, Math.PI / 2, (130 + P * 15) * S, { color: c, r: 7 }); }
+        Audio.S.ebullet(); if (b.step >= 5) done(b);
+      }
+    } else if (b.pat === 'tips') {
+      if (b.pt > 0.45) { b.pt = 0; b.step++; for (let i = 0; i < 5 + P; i++) { const a = a2p + (i - (4 + P) / 2) * 0.2; shoot(b.x, b.y, a, 250 * S, { color: '#ffc83d', r: 7 }); } eb.slice(-(5 + P)).forEach(x => (x.bounce = 1)); Audio.S.coin(); if (b.step >= 4 + P) done(b); }
+    } else if (b.pat === 'sign') {
+      bossMoveTo(b, W / 2, H / 2 - 40, 140, dt);
+      b.t2 = (b.t2 || 0) + dt; const dir = b.step % 2 ? -1 : 1;
+      if (b.t2 > 0.09) { b.t2 = 0; b.spin = (b.spin || 0) + 0.21 * dir; for (let k = 0; k < (P > 2 ? 5 : 4); k++) shoot(b.x, b.y, b.spin + k * 6.283 / (P > 2 ? 5 : 4), 170 * S, { color: ECOL[k % 5], r: 6 }); }
+      if (b.pt > 3.2) { b.step++; b.pt = 0; if (b.step >= 2) done(b); }
+    } else if (b.pat === 'mirror') {
+      if (b.step === 0) { b.step = 1; for (let i = 0; i < 1 + P; i++) queueSpawn('shade', false, [rand(140, W - 140), rand(140, H - 200)]); ring(b.x, b.y, 160, col, 0.5); Audio.S.boss(); }
+      if (b.pt > 0.8 && b.step < 4) { b.pt = 0; b.step++; ringShot(b.x, b.y, 16 + P * 2, 150 * S, Math.random(), { color: col, r: 6 }); }
+      if (b.step >= 4) done(b);
+    }
+  }
   function lastorder(b, dt, P, a2p, S, col) {
     if (b.pat === 'flower') {
       bossMoveTo(b, W / 2, H / 2 - 50, 100, dt);
@@ -818,7 +850,7 @@ const Game = (() => {
     p.kills++; p.bosses++;
     const bk = Save.data.stats.bossKilled = Save.data.stats.bossKilled || [];
     if (!bk.includes(b.kind)) { bk.push(b.kind); Save.write(); }
-    Ach.give('boss1'); if (bk.length >= Object.keys(BOSSES).length) Ach.give('bossAll');
+    Ach.give('boss1'); if (bk.filter(k => k !== 'owner').length >= 7) Ach.give('bossAll'); if (b.kind === 'owner') Ach.give('vip');
     if (!room.hit) Ach.give('nohit');
     for (const x of eb) burst(x.x, x.y, b.color, 1, 60, 0.3);
     eb = []; boss = null; UI.bossBar(null);
@@ -836,6 +868,7 @@ const Game = (() => {
       offerRelics(['rare', 'epic', 'legendary'], 'ボスの宝：レリックを1つ選ぶ', () => {
         room.state = 'clear';
         room.doors = [{ type: 'bar', x: W / 2, y: WALL - 4 }];
+        if (b.kind === 'lastorder' && (p.stamps || 0) >= 2) { room.doors = [{ type: 'bar', x: W / 2 - 130, y: WALL - 4 }, { type: 'vip', x: W / 2 + 130, y: WALL - 4 }]; UI.banner('VIPルームの扉が開いた', 'VIPの印が2つそろっている'); }
         Audio.S.door();
       });
     }, 1500);
@@ -906,11 +939,18 @@ const Game = (() => {
     enterRoom('combat');
     UI.banner(`B${floor + 1}F ${FLOORS[floor].name}`, loop ? `おかわり ${loop}杯目` : 'ネオン・シェイカー地下');
   }
+  function startVip() {
+    floor = 4; roomIdx = ROOMS_PER_FLOOR; floorBoss = 'owner'; p.route = [];
+    bg = Draw.makeBg(W, H, FLOORS[floor], WALL);
+    mode = 'play';
+    enterRoom('boss');
+  }
   function toBar() {
     UI.fade(false);
     const best = Save.data.best;
-    if (floor + loop * 4 + 1 > best) { Save.data.best = floor + loop * 4 + 1; Save.write(); }
-    if (floor === 3) {
+    if (Math.min(floor, 3) + loop * 4 + 1 > best) { Save.data.best = Math.min(floor, 3) + loop * 4 + 1; Save.write(); }
+    if (floor >= 3) {
+      const trueEnd = floor === 4;
       Save.data.clears++; Save.data.clearsBy[diff.id] = (Save.data.clearsBy[diff.id] || 0) + 1;
       Ach.give({ soft: 'clearSoft', rock: 'clearRock', straight: 'clearStraight' }[diff.id]);
       if (!loop && !runCfg.daily) {
@@ -927,13 +967,13 @@ const Game = (() => {
       if (diff.id !== 'soft' && !Save.data.chars.noir) { Save.data.chars.noir = true; setTimeout(() => UI.banner('ノワールが解放された！', '常連カードから選べる'), 400); }
       Save.write();
       Audio.S.win();
-      UI.openBar(loop ? 'loopclear' : 'ending', () => {
+      UI.openBar(trueEnd ? 'trueend' : loop ? 'loopclear' : 'ending', () => {
         mode = 'modal';
         const tips = payTips(true);
         const rank = p.hits <= 3 && runTime < 1500 ? 'S' : p.hits <= 8 ? 'A' : p.hits <= 16 ? 'B' : 'C';
         if (rank === 'S') Ach.give('rankS');
         const rc = { S: '#ffc83d', A: '#ff4fa6', B: '#38f0ff', C: '#a79fc4' }[rank];
-        UI.modal({ title: loop ? `おかわり ${loop}杯目 クリア！` : '閉店まで守りきった！', noteHTML: `<span class="rank" style="color:${rc}">${rank}</span> 被弾 ${p.hits}回　ラスト・オーダーを倒した。チップ +${tips}（所持 ${Save.data.tips}）`, body: UI.runSummary(p, runTime, floor, loop),
+        UI.modal({ title: trueEnd ? '真のエンディング' : loop ? `おかわり ${loop}杯目 クリア！` : '閉店まで守りきった！', noteHTML: `<span class="rank" style="color:${rc}">${rank}</span> 被弾 ${p.hits}回　${trueEnd ? 'オーナーを倒した。' : 'ラスト・オーダーを倒した。'}チップ +${tips}（所持 ${Save.data.tips}）`, body: UI.runSummary(p, runTime, floor, loop),
           buttons: [
             { label: 'おかわり（敵を強くして続ける）', cls: 'big', fn: () => { UI.close(); loop++; floor = 0; UI.openBar('loop', startFloor); } },
             { label: '閉店する（タイトルへ）', fn: () => { UI.close(); clearCkpt(); toTitle(); } },
@@ -966,7 +1006,7 @@ const Game = (() => {
   function gameOver() {
     mode = 'dead'; slow = 1.6;
     Audio.S.die();
-    const reached = floor + loop * 4 + 1;
+    const reached = Math.min(floor, 3) + loop * 4 + 1;
     if (reached > Save.data.best) Save.data.best = reached;
     Save.data.kills += p.kills; Save.write();
     recordRun(false); clearCkpt();
@@ -1360,7 +1400,7 @@ const Game = (() => {
     ctx.bezierCurveTo(x + s * 0.6, y - s * 1.2, x + s * 1.4, y - s * 0.1, x, y + s * 0.9); ctx.fill();
   }
   function drawDoor(d) {
-    const info = d.type === 'bar' ? { name: 'バーへ戻る', ic: '▼', color: '#ff3d9a', desc: 'カクテルを作る' } : ROOM_TYPES[d.type];
+    const info = d.type === 'bar' ? { name: 'バーへ戻る', ic: '▼', color: '#ff3d9a', desc: 'カクテルを作る' } : d.type === 'vip' ? { name: 'VIPルーム', ic: '♚', color: '#ffd23f', desc: '隠しボス' } : ROOM_TYPES[d.type];
     const pulse = 0.6 + Math.sin(time * 4) * 0.25;
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = pulse;
     Draw.glowAt(ctx, info.color, d.x, d.y + 20, 60); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';

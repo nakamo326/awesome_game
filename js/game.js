@@ -27,7 +27,7 @@ const Game = (() => {
       ess: { fire: 0, ice: 0, volt: 0, venom: 0, void: 0 },
       rec: {}, mixes: [], relics: [], coins: 0, reacts: {},
       fireT: 0, shotN: 0, dashT: 0, dashCdT: 0, dashDir: [0, 0], dashHit: new Set(), inv: 0,
-      kills: 0, bosses: 0, rerolls: 0, look: CHARS[0].look, lifeCount: 0, saves: 0, trailT: 0, stormT: 0, novaT: 0, afterimg: [],
+      kills: 0, bosses: 0, elites: 0, route: [], rerolls: 0, look: CHARS[0].look, lifeCount: 0, saves: 0, trailT: 0, stormT: 0, novaT: 0, afterimg: [],
     };
   }
   const R = id => (p.rec[id] || 0);
@@ -125,6 +125,8 @@ const Game = (() => {
   }
 
   function enterRoom(type) {
+    if (p.route.length > ROOMS_PER_FLOOR) p.route = [];
+    p.route.push(type);
     enemies = []; pb = []; eb = []; pickups = []; areas = []; holes = []; bolts = []; spawns = []; warns = []; boss = null;
     room = { type, state: 'fight', waves: [], wave: 0, doors: [], pillars: makePillars(type), t: 0 };
     p.x = W / 2; p.y = H - 100; p.inv = Math.max(p.inv, 0.6);
@@ -422,7 +424,7 @@ const Game = (() => {
     if (e.dead) return;
     e.dead = true;
     if (e.boss) { bossDefeated(e); return; }
-    p.kills++;
+    p.kills++; if (e.elite) p.elites++;
     burst(e.x, e.y, e.color, e.elite ? 40 : 18, 260, 0.6, 3.5);
     Audio.S.kill();
     if (e.elite) { hitstop = 0.06; addShake(6); }
@@ -446,7 +448,7 @@ const Game = (() => {
   function hurtPlayer(n = 1, force = false) {
     if (!force && (p.inv > 0 || p.dashT > 0)) return;
     if (!force && p.s.block && Math.random() < p.s.block) { p.inv = 0.5; num(p.x, p.y - 26, 'ブロック', '#ffc83d', 16); ring(p.x, p.y, 30, '#ffc83d'); Audio.S.crit(); return; }
-    p.hp -= n;
+    p.hp -= n; if (room) room.hit = true;
     if (p.hp <= 0 && R('dragon') && p.saves < R('dragon')) { p.saves++; p.hp = 1; UI.banner('竜の息吹', '致命傷を耐えた！'); }
     if (p.hp <= 0 && p.s.revive > 0) { p.s.revive--; p.hp = p.s.maxHp; p.inv = 2.5; UI.banner('不死鳥の羽', 'ハート全回復で立ち上がった！'); burst(p.x, p.y, '#ffae2b', 60, 400, 1); eb = []; }
     p.inv = diff.inv * p.s.invMul;
@@ -753,6 +755,10 @@ const Game = (() => {
 
   function bossDefeated(b) {
     p.kills++; p.bosses++;
+    const bk = Save.data.stats.bossKilled = Save.data.stats.bossKilled || [];
+    if (!bk.includes(b.kind)) { bk.push(b.kind); Save.write(); }
+    Ach.give('boss1'); if (bk.length >= Object.keys(BOSSES).length) Ach.give('bossAll');
+    if (!room.hit) Ach.give('nohit');
     for (const x of eb) burst(x.x, x.y, b.color, 1, 60, 0.3);
     eb = []; boss = null; UI.bossBar(null);
     for (const e of enemies) if (!e.dead && e !== b) { e.dead = true; burst(e.x, e.y, e.color, 12, 200); }
@@ -794,7 +800,7 @@ const Game = (() => {
     UI.openBar('intro', startFloor);
   }
   function startFloor() {
-    roomIdx = 0; shopVisited = false; floorBoss = pick(FLOORS[floor].bosses);
+    roomIdx = 0; shopVisited = false; floorBoss = pick(FLOORS[floor].bosses); p.route = [];
     bg = Draw.makeBg(W, H, FLOORS[floor], WALL);
     mode = 'play';
     Audio.music(floor);
@@ -807,6 +813,10 @@ const Game = (() => {
     if (floor + loop * 4 + 1 > best) { Save.data.best = floor + loop * 4 + 1; Save.write(); }
     if (floor === 3) {
       Save.data.clears++; Save.data.clearsBy[diff.id] = (Save.data.clearsBy[diff.id] || 0) + 1;
+      Ach.give({ soft: 'clearSoft', rock: 'clearRock', straight: 'clearStraight' }[diff.id]);
+      if (loop >= 1) Ach.give('loop1');
+      if (runTime < 1200 && !loop) Ach.give('fast');
+      if (['jin', 'soda', 'luna', 'noir'].includes(charId)) Ach.give(charId);
       if (diff.id !== 'soft' && !Save.data.chars.noir) { Save.data.chars.noir = true; setTimeout(() => UI.banner('ノワールが解放された！', '常連カードから選べる'), 400); }
       Save.write();
       Audio.S.win();
@@ -856,9 +866,46 @@ const Game = (() => {
       buttons: [{ label: '再開', cls: 'go', fn: () => { UI.close(); mode = 'play'; } }, { label: '設定', fn: () => UI.settings(() => { mode = 'play'; pause(); }) }, { label: 'あきらめてタイトルへ', fn: () => { UI.close(); toTitle(); } }] });
   }
 
+  // ---------- tutorial (first runs) ----------
+  const TUT = [
+    { id: 'move', text: 'WASD で移動、マウスで狙って 左クリック で射撃（F でオート射撃）', pad: '左スティックで移動、右スティックで狙って射撃', when: () => floor === 0 && roomIdx === 0 && room.t > 0.6 },
+    { id: 'dash', text: 'Space か 右クリック でダッシュ。ダッシュ中は無敵！', pad: 'A / LB でダッシュ。ダッシュ中は無敵！', when: () => floor === 0 && roomIdx === 0 && room.t > 7 },
+    { id: 'drop', text: '色つきのしずく＝エッセンス。バーで3つ混ぜてカクテルにする', pad: null, when: () => pickups.some(k => k.kind === 'ess') },
+    { id: 'field', text: '部屋をクリアしたら E でその場でシェイク（フィールドシェイカー）', pad: '部屋をクリアしたら X でその場でシェイク', when: () => room.state === 'clear' && ESS_IDS.reduce((a, k) => a + p.ess[k], 0) >= 3 },
+    { id: 'door', text: '扉のアイコンで次の部屋の種類がわかる。上のルート表示で残り部屋を確認', pad: null, when: () => room.state === 'clear' && room.doors.length > 1 },
+    { id: 'react', text: '違う属性を重ねると「化学反応」！ 敵のまわりの色つきリングが目印', pad: null, when: () => ESS_IDS.filter(k => p.el[k] > 0).length >= 2 && room.state === 'fight' },
+  ];
+  let tutT = 0;
+  function tutorial(dt) {
+    tutT -= dt; if (tutT > 0 || !room) return;
+    const done = Save.data.stats.tut = Save.data.stats.tut || {};
+    for (const s of TUT) if (!done[s.id] && s.when()) { done[s.id] = 1; Save.write(); UI.hint((pad.on && s.pad) || s.text, 6); tutT = 6.5; return; }
+  }
+
+  let achT = 0;
+  function achCheck() {
+    const D = Save.data;
+    if (D.found.length >= 1 || Object.keys(p.rec).length || p.mixes.length) Ach.give('mix1');
+    if (D.found.length >= 5) Ach.give('rec5');
+    if (D.found.length >= RECIPES.length) Ach.give('recAll');
+    if (D.reacts.length >= 1) Ach.give('react1');
+    if (D.reacts.length >= REACTIONS.length) Ach.give('reactAll');
+    if (Object.values(p.reacts).reduce((a, b) => a + b, 0) >= 200) Ach.give('react200');
+    if (p.coins >= 150) Ach.give('rich');
+    if (p.relics.length >= 12) Ach.give('relic12');
+    if (p.relics.some(id => RELIC_BY_ID[id].r === 'legendary')) Ach.give('legend');
+    if (p.elites >= 8) Ach.give('elite8');
+    if (D.kills + p.kills >= 2000) Ach.give('kills2000');
+    if (ESS_IDS.some(k => p.el[k] >= 8)) Ach.give('lv8');
+    if (CHARS.every(c => D.chars[c.id])) Ach.give('allChars');
+  }
+  api.achCheck = () => p && achCheck();
+
   // ---------- update ----------
   function update(dt) {
     time += dt; runTime += dt;
+    achT -= dt; if (achT <= 0) { achT = 1; achCheck(); }
+    tutorial(dt);
     if (shake > 0) shake = Math.max(0, shake - dt * 30);
     // player movement
     let mx = 0, my = 0; const k = input.keys;

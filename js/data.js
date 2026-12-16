@@ -367,3 +367,32 @@ const PERKS = [
   { id: 'stockB', name: '秘蔵の酒', desc: '伝説級のレリック4種が出るようになる', cost: [160] },
   { id: 'reroll', name: 'おかわり自由', desc: 'レリック選択を1周に1回だけ引き直せる（レベルごとに+1回）', cost: [60, 140] },
 ];
+
+// ---------- achievements (tips reward) ----------
+const ACHS = [
+  { id: 'mix1', name: '最初の一杯', desc: 'カクテルを1杯作る', tips: 5 },
+  { id: 'rec5', name: '舌の肥えた客', desc: '名作レシピを5種類見つける', tips: 20 },
+  { id: 'recAll', name: 'レシピ帳の主', desc: '名作レシピをすべて見つける', tips: 80 },
+  { id: 'react1', name: '化学の目覚め', desc: '化学反応を起こす', tips: 5 },
+  { id: 'reactAll', name: 'マッドサイエンティスト', desc: '化学反応をすべて見つける', tips: 40 },
+  { id: 'react200', name: '連鎖反応', desc: '1周で化学反応を200回起こす', tips: 30 },
+  { id: 'boss1', name: '酒蔵の主を倒せ', desc: 'ボスを初めて倒す', tips: 10 },
+  { id: 'bossAll', name: '全員出禁', desc: '7体すべてのボスを倒す', tips: 60 },
+  { id: 'nohit', name: '一滴もこぼさない', desc: 'ボス戦をノーダメージで勝つ', tips: 30 },
+  { id: 'clearSoft', name: '閉店作業', desc: 'ソフトドリンクでクリア', tips: 20 },
+  { id: 'clearRock', name: 'オン・ザ・ロック', desc: 'オン・ザ・ロックでクリア', tips: 40 },
+  { id: 'clearStraight', name: 'ストレートで一気', desc: 'ストレートでクリア', tips: 80 },
+  { id: 'loop1', name: 'おかわり！', desc: 'おかわり1杯目をクリア', tips: 50 },
+  { id: 'fast', name: 'ハッピーアワー', desc: '20分以内にクリア', tips: 40 },
+  { id: 'rich', name: '金持ちの客', desc: 'コインを150枚持つ', tips: 15 },
+  { id: 'relic12', name: 'コレクター', desc: '1周でレリックを12個持つ', tips: 20 },
+  { id: 'legend', name: '伝説の一本', desc: 'レジェンドのレリックを手に入れる', tips: 10 },
+  { id: 'elite8', name: 'エリート狩り', desc: '1周でエリートを8体倒す', tips: 20 },
+  { id: 'kills2000', name: '千客万来', desc: '累計で2000体倒す', tips: 40 },
+  { id: 'lv8', name: '濃いめで', desc: 'どれか1つの属性をLv8にする', tips: 20 },
+  { id: 'jin', name: '一発屋', desc: 'ジンでクリア', tips: 30 },
+  { id: 'soda', name: '駆け抜けた夜', desc: 'ソーダでクリア', tips: 30 },
+  { id: 'luna', name: '虚ろな月', desc: 'ルナでクリア', tips: 30 },
+  { id: 'noir', name: '店主の意地', desc: 'ノワールでクリア', tips: 30 },
+  { id: 'allChars', name: 'スタッフ全員集合', desc: 'バーテンダーを全員解放する', tips: 30 },
+];

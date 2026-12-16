@@ -7,6 +7,18 @@ const Save = (() => {
   return { data, write() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* ignore */ } } };
 })();
 
+// ---------- achievements ----------
+const Ach = {
+  has: id => !!Save.data.ach[id],
+  give(id) {
+    if (Save.data.ach[id]) return;
+    const a = ACHS.find(x => x.id === id); if (!a) return;
+    Save.data.ach[id] = Date.now(); Save.data.tips += a.tips; Save.data.tipsTotal += a.tips; Save.write();
+    UI.toast(`実績「${a.name}」`, `${a.desc}　チップ +${a.tips}`);
+    Audio.S.recipe();
+  },
+};
+
 // ---------- UI ----------
 const UI = (() => {
   const $ = id => document.getElementById(id);
@@ -17,9 +29,30 @@ const UI = (() => {
 
   const overlays = ['modal', 'bar', 'book', 'how', 'title'];
   function blocking() { return overlays.some(id => !$(id).classList.contains('hide')); }
+  let toastQ = [], toastOn = false;
+  function toast(t, s) {
+    toastQ.push([t, s]); if (toastOn) return;
+    const next = () => {
+      const it = toastQ.shift(); if (!it) { toastOn = false; return; }
+      toastOn = true; const el = $('toast'); el.innerHTML = `<b>${esc(it[0])}</b><span>${esc(it[1])}</span>`; el.classList.add('on');
+      setTimeout(() => { el.classList.remove('on'); setTimeout(next, 350); }, 2600);
+    };
+    next();
+  }
+  let hintT = null;
+  function hint(text, dur = 5) {
+    const el = $('hint'); el.textContent = text; el.classList.add('on'); clearTimeout(hintT);
+    hintT = setTimeout(() => el.classList.remove('on'), dur * 1000);
+  }
+  function achList(back) {
+    const got = ACHS.filter(a => Save.data.ach[a.id]).length;
+    modal({ title: '実績', note: `${got} / ${ACHS.length} 達成　―　達成するとチップがもらえる。`, wide: true,
+      body: `<div id="bookList">${ACHS.map(a => { const g = !!Save.data.ach[a.id]; return `<div class="rec${g ? '' : ' un'}"><div class="nm">${g ? '★ ' : ''}${esc(a.name)}</div><div class="ds">${esc(a.desc)}</div><div class="ds" style="color:#ffc83d">チップ ${a.tips}</div></div>`; }).join('')}</div>`,
+      buttons: [{ label: 'もどる', cls: 'go', fn: back }] });
+  }
   function hud(on) { hudEl.classList.toggle('hide', !on); }
   function hudTick(p, floor, roomIdx, loop, boss) {
-    const s = [p.hp, p.s.maxHp, p.coins, ...ESS_IDS.map(k => p.ess[k]), ...ESS_IDS.map(k => p.el[k]), floor, roomIdx, loop].join(',');
+    const s = [p.hp, p.s.maxHp, p.coins, ...ESS_IDS.map(k => p.ess[k]), ...ESS_IDS.map(k => p.el[k]), floor, roomIdx, loop, (p.route || []).join('')].join(',');
     if (s !== sig) {
       sig = s;
       let h = '';
@@ -28,7 +61,9 @@ const UI = (() => {
       $('hearts').innerHTML = h;
       $('coins').textContent = `¤ ${p.coins}`;
       $('ess').innerHTML = ESS_IDS.map(k => `<span class="esc" style="color:${ESS[k].color}">${dropHTML(k)}${p.ess[k]}</span>`).join('');
-      $('floorLabel').textContent = `B${floor + 1}F ${FLOORS[floor].name}${loop ? ` +${loop}` : ''}　${roomIdx >= ROOMS_PER_FLOOR ? 'BOSS' : `部屋 ${roomIdx + 1}/${ROOMS_PER_FLOOR}`}`;
+      const rt = p.route || [];
+      const nodes = []; for (let i = 0; i <= ROOMS_PER_FLOOR; i++) { const t = rt[i], last = i === rt.length - 1; const info = i === ROOMS_PER_FLOOR ? ROOM_TYPES.boss : t ? ROOM_TYPES[t] : null; nodes.push(`<i class="node${last ? ' cur' : ''}${t ? '' : ' fut'}" style="${info ? `color:${info.color};border-color:${info.color}` : ''}">${info ? info.ic : ''}</i>`); }
+      $('floorLabel').innerHTML = `<div>B${floor + 1}F ${esc(FLOORS[floor].name)}${loop ? ` +${loop}` : ''}</div><div class="route">${nodes.join('<i class="lnk"></i>')}</div>`;
       $('elems').innerHTML = ESS_IDS.filter(k => p.el[k] > 0).map(k => `<span class="el" style="color:${ESS[k].color}">${ESS[k].name} Lv${p.el[k]}</span>`).join('') +
         Object.entries(p.rec).map(([id, n]) => { const r = RECIPES.find(x => x.id === id); return `<span class="el" style="color:#ffc83d">★${esc(r.name)}${n > 1 ? '×' + n : ''}</span>`; }).join('');
     }
@@ -190,7 +225,7 @@ const UI = (() => {
       buttons: [{ label: 'もどる', cls: 'go', fn: back }] });
     $('mBody').querySelectorAll('[data-c]').forEach(el => el.onclick = () => {
       const c = CHAR_BY_ID[el.dataset.c]; if (d.chars[c.id] || c.cost < 0 || d.tips < c.cost) { Audio.S.deny(); return; }
-      d.tips -= c.cost; d.chars[c.id] = true; Save.write(); Audio.S.relic(); card(back);
+      d.tips -= c.cost; d.chars[c.id] = true; Save.write(); Audio.S.relic(); card(back); if (CHARS.every(x => d.chars[x.id])) Ach.give('allChars');
     });
     $('mBody').querySelectorAll('[data-k]').forEach(el => el.onclick = () => {
       const k = PERKS.find(x => x.id === el.dataset.k), lv = d.perks[k.id] || 0;
@@ -328,9 +363,10 @@ const UI = (() => {
   $('bBook2').onclick = () => showBook('bar');
   $('bBook').onclick = () => showBook('title');
   $('bHow').onclick = () => $('how').classList.remove('hide');
+  $('bAch').onclick = () => { $('title').classList.add('hide'); achList(() => { close(); showTitle(); }); };
   $('bCard').onclick = () => { $('title').classList.add('hide'); card(() => { close(); showTitle(); }); };
   $('bSet').onclick = () => { $('title').classList.add('hide'); settings(() => { close(); showTitle(); }); };
   document.querySelectorAll('.back').forEach(b => b.onclick = () => { b.closest('.ov').classList.add('hide'); });
 
-  return { card, chooseChar, padFocus, padPress, padBack, settings, blocking, hud, hudTick, relics, bossBar, banner, fade, flashHurt, modal, close, relicChoice, shop, buildView, runSummary, showTitle, showBook, openBar };
+  return { toast, hint, achList, card, chooseChar, padFocus, padPress, padBack, settings, blocking, hud, hudTick, relics, bossBar, banner, fade, flashHurt, modal, close, relicChoice, shop, buildView, runSummary, showTitle, showBook, openBar };
 })();

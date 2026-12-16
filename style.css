@@ -150,6 +150,12 @@ ul.how b{color:var(--gold)}
 .heat .lv{font-family:"DotGothic16",monospace;font-size:20px;color:#ff6a3d;min-width:7em;text-align:center}
 .heatList{font-size:13px;color:#a79fc4;text-align:center;min-height:1.4em}
 .heatList b{color:#ff9a6a;font-weight:700}
+.relGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.rel{border:1px solid;border-radius:8px;padding:6px 8px;background:#0005;display:grid;grid-template-columns:auto 1fr;column-gap:6px;align-items:center;font-size:13px}
+.rel b{font-size:18px;grid-row:span 2}
+.rel small{color:#a79fc4;font-size:11px;grid-column:2}
+.rel.un{opacity:.5}
+.rank{font-family:"DotGothic16",monospace;font-size:34px;vertical-align:middle;margin-right:8px;text-shadow:0 0 12px currentColor}
 .padf{outline:3px solid var(--cyan)!important;outline-offset:2px}
 label.set{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 3.5em;align-items:center;gap:12px;margin:10px 0;font-weight:800}
 label.set input[type=range]{width:100%;accent-color:#ff3d9a;min-height:28px}

@@ -27,7 +27,7 @@ const Game = (() => {
       ess: { fire: 0, ice: 0, volt: 0, venom: 0, void: 0 },
       rec: {}, mixes: [], relics: [], coins: 0, reacts: {},
       fireT: 0, shotN: 0, dashT: 0, dashCdT: 0, dashDir: [0, 0], dashHit: new Set(), inv: 0,
-      kills: 0, bosses: 0, elites: 0, route: [], rerolls: 0, look: CHARS[0].look, lifeCount: 0, saves: 0, trailT: 0, stormT: 0, novaT: 0, afterimg: [],
+      kills: 0, bosses: 0, elites: 0, hits: 0, route: [], rerolls: 0, look: CHARS[0].look, lifeCount: 0, saves: 0, trailT: 0, stormT: 0, novaT: 0, afterimg: [],
     };
   }
   const R = id => (p.rec[id] || 0);
@@ -91,7 +91,7 @@ const Game = (() => {
 
   function genWaves(type) {
     const f = FLOORS[floor];
-    const budget = Math.round((5 + floor * 3 + roomIdx + loop * 4 + (type === 'elite' ? 3 : 0)) * diff.dens);
+    const budget = Math.round((5 + floor * 3 + roomIdx + loop * 4 + (type === 'elite' ? 3 : type === 'curse' ? 7 : 0)) * diff.dens);
     const nW = type === 'elite' ? 2 : (roomIdx === 0 ? 2 : 3);
     const waves = [];
     for (let w = 0; w < nW; w++) {
@@ -104,7 +104,8 @@ const Game = (() => {
       }
       waves.push(list);
     }
-    if (type === 'elite') { waves[1].push([pick(f.pool.filter(t => t !== 'turret')), true]); waves[0].push([pick(f.pool.filter(t => t !== 'turret')), true]); }
+    if (type === 'curse') { for (let w = 0; w < waves.length; w++) waves[w].push([pick(f.pool.filter(t => t !== 'turret')), true]); }
+    else if (type === 'elite') { waves[1].push([pick(f.pool.filter(t => t !== 'turret')), true]); waves[0].push([pick(f.pool.filter(t => t !== 'turret')), true]); }
     else if (floor + loop + roomIdx >= 2 && Math.random() < diff.elite) waves[waves.length - 1].push([pick(f.pool.filter(t => t !== 'turret')), true]);
     return waves;
   }
@@ -121,7 +122,7 @@ const Game = (() => {
   }
   function makeHazards(type) {
     const hz = [];
-    if (type !== 'combat' && type !== 'elite') return hz;
+    if (type !== 'combat' && type !== 'elite' && type !== 'curse') return hz;
     const f = floor === 3 ? pick([0, 1, 2]) : floor;
     if (f === 0) { const n = 1 + Math.floor(rand(0, 3)); for (let i = 0; i < n; i++) { const s = freeSpot(18); if (s) room.pillars.push({ ...s, r: 16, barrel: true, hp: 30 + 12 * floor }); } }
     if (f === 1) { const n = 2 + Math.floor(rand(0, 2)); for (let i = 0; i < n; i++) { const s = freeSpot(70); if (s) hz.push({ k: 'ice', ...s, r: rand(60, 85) }); } }
@@ -161,7 +162,7 @@ const Game = (() => {
   }
   function makePillars(type) {
     const out = [];
-    if (type !== 'combat' && type !== 'elite') return out;
+    if (type !== 'combat' && type !== 'elite' && type !== 'curse') return out;
     const n = Math.floor(rand(0, 5));
     for (let i = 0; i < n; i++) {
       for (let k = 0; k < 20; k++) {
@@ -182,12 +183,13 @@ const Game = (() => {
     room.haz = makeHazards(type);
     p.x = W / 2; p.y = H - 100; p.inv = Math.max(p.inv, 0.6);
     UI.bossBar(null);
-    if (type === 'combat' || type === 'elite') {
+    if (type === 'combat' || type === 'elite' || type === 'curse') {
       room.waves = genWaves(type);
       startWave();
       if (type === 'elite') UI.banner('エリート', '強敵の気配…');
+      if (type === 'curse') { p.hp = Math.max(1, p.hp - 1); UI.flashHurt(); Audio.S.hurt(); UI.banner('呪いの間', 'ハートを1つ捧げた…'); }
     } else if (type === 'boss') {
-      room.state = 'boss'; room.bossDelay = 1.4;
+      room.state = 'boss'; room.bossDelay = 1.4; Audio.music(5);
       UI.banner(BOSSES[floorBoss].name, `${FLOORS[floor].name} の主`);
       Audio.S.boss();
     } else {
@@ -211,6 +213,10 @@ const Game = (() => {
       for (let i = 0; i < 2; i++) dropEss(W / 2 + rand(-40, 40), H / 2 + rand(-30, 30));
       dropCoins(W / 2, H / 2, 3 + floor);
       makeDoors();
+    } else if (t === 'curse') {
+      for (let i = 0; i < 3; i++) dropEss(W / 2 + rand(-50, 50), H / 2 + rand(-30, 30));
+      dropCoins(W / 2, H / 2, 10 + floor * 3);
+      setTimeout(() => offerRelics(['epic', 'legendary'], '呪いを破った！ 伝説級のレリックを1つ選ぶ', makeDoors), 500);
     } else if (t === 'elite') {
       for (let i = 0; i < 2; i++) dropEss(W / 2 + rand(-40, 40), H / 2 + rand(-30, 30));
       dropCoins(W / 2, H / 2, 6 + floor * 2);
@@ -225,7 +231,7 @@ const Game = (() => {
     let types;
     if (roomIdx >= ROOMS_PER_FLOOR - 1) types = shopVisited ? ['boss'] : ['shop', 'boss'];
     else {
-      const pool = [['combat', 30], ['treasure', 13], ['elite', roomIdx >= 1 ? 15 : 0], ['shop', shopVisited || roomIdx < 1 ? 0 : 12], ['rest', roomIdx >= 2 ? 10 : 0], ['event', 14]];
+      const pool = [['combat', 30], ['treasure', 13], ['elite', roomIdx >= 1 ? 15 : 0], ['shop', shopVisited || roomIdx < 1 ? 0 : 12], ['rest', roomIdx >= 2 ? 10 : 0], ['event', 14], ['curse', roomIdx >= 2 && p.hp >= 3 ? 6 : 0]];
       const n = Math.random() < 0.55 ? 3 : 2; types = [];
       while (types.length < n) {
         const tot = pool.reduce((a, q) => a + q[1], 0); let r = Math.random() * tot, chosen = 'combat';
@@ -286,6 +292,7 @@ const Game = (() => {
     return pool[0];
   }
   function giveRelic(rel) {
+    const rs = Save.data.stats.rel = Save.data.stats.rel || {}; rs[rel.id] = (rs[rel.id] || 0) + 1;
     p.relics.push(rel.id); rel.apply(p); p.hp = Math.min(p.hp, p.s.maxHp);
     Audio.S.relic(); UI.relics(p);
     num(p.x, p.y - 30, rel.name, RARITY[rel.r].color, 18);
@@ -477,6 +484,7 @@ const Game = (() => {
     e.dead = true;
     if (e.boss) { bossDefeated(e); return; }
     p.kills++; if (e.elite) p.elites++;
+    const ek = Save.data.stats.ek = Save.data.stats.ek || {}; ek[e.type] = (ek[e.type] || 0) + 1;
     burst(e.x, e.y, e.color, e.elite ? 40 : 18, 260, 0.6, 3.5);
     Audio.S.kill();
     if (e.elite) { hitstop = 0.06; addShake(6); }
@@ -500,7 +508,7 @@ const Game = (() => {
   function hurtPlayer(n = 1, force = false) {
     if (!force && (p.inv > 0 || p.dashT > 0)) return;
     if (!force && p.s.block && Math.random() < p.s.block) { p.inv = 0.5; num(p.x, p.y - 26, 'ブロック', '#ffc83d', 16); ring(p.x, p.y, 30, '#ffc83d'); Audio.S.crit(); return; }
-    p.hp -= n; if (room) room.hit = true;
+    p.hp -= n; p.hits++; if (room) room.hit = true;
     if (p.hp <= 0 && R('dragon') && p.saves < R('dragon')) { p.saves++; p.hp = 1; UI.banner('竜の息吹', '致命傷を耐えた！'); }
     if (p.hp <= 0 && p.s.revive > 0) { p.s.revive--; p.hp = p.s.maxHp; p.inv = 2.5; UI.banner('不死鳥の羽', 'ハート全回復で立ち上がった！'); burst(p.x, p.y, '#ffae2b', 60, 400, 1); eb = []; }
     p.inv = diff.inv * p.s.invMul;
@@ -814,7 +822,7 @@ const Game = (() => {
     for (const x of eb) burst(x.x, x.y, b.color, 1, 60, 0.3);
     eb = []; boss = null; UI.bossBar(null);
     for (const e of enemies) if (!e.dead && e !== b) { e.dead = true; burst(e.x, e.y, e.color, 12, 200); }
-    hitstop = 0.25; slow = 1.4; addShake(18); Audio.S.boom();
+    hitstop = 0.25; slow = 1.4; addShake(18); Audio.S.boom(); Audio.music(floor);
     for (let i = 0; i < 6; i++) setTimeout(() => { if (mode === 'play') { explode(b.x + rand(-60, 60), b.y + rand(-60, 60), 70, 0, b.color, null); } }, i * 120);
     burst(b.x, b.y, b.color, 90, 520, 1.2, 5);
     dropCoins(b.x, b.y, 15 + floor * 5);
@@ -905,7 +913,10 @@ const Game = (() => {
       UI.openBar(loop ? 'loopclear' : 'ending', () => {
         mode = 'modal';
         const tips = payTips(true);
-        UI.modal({ title: loop ? `おかわり ${loop}杯目 クリア！` : '閉店まで守りきった！', note: `ラスト・オーダーを倒した。チップ +${tips}（所持 ${Save.data.tips}）`, body: UI.runSummary(p, runTime, floor, loop),
+        const rank = p.hits <= 3 && runTime < 1500 ? 'S' : p.hits <= 8 ? 'A' : p.hits <= 16 ? 'B' : 'C';
+        if (rank === 'S') Ach.give('rankS');
+        const rc = { S: '#ffc83d', A: '#ff4fa6', B: '#38f0ff', C: '#a79fc4' }[rank];
+        UI.modal({ title: loop ? `おかわり ${loop}杯目 クリア！` : '閉店まで守りきった！', noteHTML: `<span class="rank" style="color:${rc}">${rank}</span> 被弾 ${p.hits}回　ラスト・オーダーを倒した。チップ +${tips}（所持 ${Save.data.tips}）`, body: UI.runSummary(p, runTime, floor, loop),
           buttons: [
             { label: 'おかわり（敵を強くして続ける）', cls: 'big', fn: () => { UI.close(); loop++; floor = 0; UI.openBar('loop', startFloor); } },
             { label: '閉店する（タイトルへ）', fn: () => { UI.close(); toTitle(); } },
@@ -951,6 +962,8 @@ const Game = (() => {
   }
   function toTitle() { mode = 'title'; UI.hud(false); UI.bossBar(null); UI.showTitle(); Audio.music(4); }
 
+  window.addEventListener('blur', () => { if (mode === 'play' && !UI.blocking()) pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !UI.blocking()) pause(); });
   function pause() {
     if (mode !== 'play') return;
     mode = 'modal';

@@ -132,10 +132,10 @@ const UI = (() => {
   function flashHurt() { const f = $('fade'); f.style.background = '#ff2a55'; f.style.transition = 'none'; f.style.opacity = '0.35'; requestAnimationFrame(() => { f.style.transition = 'opacity .35s'; f.style.opacity = ''; setTimeout(() => (f.style.background = ''), 400); }); }
 
   // ---------- modal ----------
-  function modal({ title, note = '', body = '', buttons = [], wide = false }) {
+  function modal({ title, note = '', noteHTML = '', body = '', buttons = [], wide = false }) {
     $('modal').classList.remove('hide');
     $('mPanel').classList.toggle('wide', wide);
-    $('mTitle').textContent = title; $('mNote').textContent = note; $('mNote').classList.toggle('hide', !note);
+    $('mTitle').textContent = title; if (noteHTML) $('mNote').innerHTML = noteHTML; else $('mNote').textContent = note; $('mNote').classList.toggle('hide', !note && !noteHTML);
     $('mBody').innerHTML = body;
     const bb = $('mBtns'); bb.innerHTML = '';
     for (const b of buttons) {
@@ -222,7 +222,7 @@ const UI = (() => {
     modal({ title: '設定', note: '変更はすぐに反映され、このブラウザに保存される。',
       body: row('sBgm', 'BGM', st.bgm) + row('sSfx', '効果音', st.sfx) + row('sShake', '画面の揺れ', st.shake) + chk('sNums', 'ダメージ数字を表示', st.nums) + chk('sAuto', 'オート射撃を最初からON', st.auto) + chk('sGlyph', '属性を記号でも表示（▲◆ϟ●✦）', st.glyph) +
         `<p class="note">ゲームパッド：左スティック 移動／右スティック 照準と射撃／A・LB ダッシュ／X シェイカー／Start 一時停止。メニューは十字キーで選んで A で決定。</p>`,
-      buttons: [{ label: 'もどる', cls: 'go', fn: back }, { label: 'チュートリアルをもう一度', fn: () => { Save.data.stats.tut = {}; Save.write(); toast('チュートリアル', '次のプレイでヒントがもう一度出る'); } }] });
+      buttons: [{ label: 'もどる', cls: 'go', fn: back }, { label: 'フルスクリーン', fn: () => { const el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); } }, { label: '記録を消す', fn: () => { if (!confirm('すべての記録（チップ・解放・実績・レシピ帳）を消します。よろしいですか？')) return; if (!confirm('本当に消しますか？ 元に戻せません。')) return; try { localStorage.removeItem('neonShaker.v1'); } catch (e) { /* ignore */ } location.reload(); } }, { label: 'チュートリアルをもう一度', fn: () => { Save.data.stats.tut = {}; Save.write(); toast('チュートリアル', '次のプレイでヒントがもう一度出る'); } }] });
     const upd = () => {
       st.bgm = $('sBgm').value / 100; st.sfx = $('sSfx').value / 100; st.shake = $('sShake').value / 100; st.nums = $('sNums').checked; st.auto = $('sAuto').checked; st.glyph = $('sGlyph').checked;
       ['sBgm', 'sSfx', 'sShake'].forEach(id => $(id + 'V').textContent = $(id).value + '%');
@@ -279,6 +279,16 @@ const UI = (() => {
     $('bDaily').textContent = today ? `本日のスペシャル（${fmtFloor(today.fl, today.lp, today.won)}）` : '本日のスペシャル ★NEW';
     $('records').innerHTML = `<b style="color:#ffc83d">チップ ${d.tips}</b>${d.heatMax ? `　<b style="color:#ff6a3d">ラストコール Lv${d.heatMax} 解放</b>` : ''}<br>` + (d.runs ? `${cb ? 'クリア：' + cb + '<br>' : ''}最高到達 B${((d.best - 1) % 4) + 1}F${d.best > 4 ? ` +${Math.floor((d.best - 1) / 4)}` : ''}　/　クリア ${d.clears}回　/　発見レシピ ${d.found.length}/${RECIPES.length}　/　挑戦 ${d.runs}回` : '最初の一杯をどうぞ。');
   }
+  function compendium() {
+    const S = Save.data.stats, rs = S.rel || {}, ek = S.ek || {}, bk = S.bossKilled || [];
+    const nRel = RELICS.filter(r => rs[r.id]).length, nEn = Object.keys(ENEMIES).filter(k => ek[k]).length;
+    const rel = RELICS.map(r => { const got = rs[r.id]; const c = RARITY[r.r].color; return `<div class="rel${got ? '' : ' un'}" style="border-color:${got ? c : '#ffffff22'}" title="${got ? esc(r.name + '：' + r.desc) : '？？？'}"><b style="color:${got ? c : '#555'}">${got ? r.ic : '?'}</b><span>${got ? esc(r.name) : '？？？'}</span>${got ? `<small>${esc(r.desc)}</small>` : `<small>${esc(RARITY[r.r].name)}</small>`}</div>`; }).join('');
+    const en = Object.entries(ENEMIES).map(([k, d]) => { const n = ek[k] || 0; return `<div class="rec${n ? '' : ' un'}"><div class="nm" style="color:${n ? d.color : ''}">${n ? esc(d.name) : '？？？'}</div><div class="ds">${n ? esc(ENEMY_DESC[k] || '') : 'まだ倒していない'}</div><div class="ds" style="color:#a79fc4">撃破 ${n}</div></div>`; }).join('');
+    const bs = Object.entries(BOSSES).map(([k, d]) => { const got = bk.includes(k); return `<div class="rec${got ? '' : ' un'}"><div class="nm" style="color:${got ? d.color : ''}">${got ? esc(d.name) : '？？？'}</div><div class="ds">${got ? esc(BOSS_DESC[k] || '') : 'まだ倒していない'}</div></div>`; }).join('');
+    return `<div class="sec" style="grid-column:1/-1">レリック（${nRel} / ${RELICS.length} 入手）</div><div class="relGrid" style="grid-column:1/-1">${rel}</div>` +
+      `<div class="sec" style="grid-column:1/-1">酒の精（${nEn} / ${Object.keys(ENEMIES).length}）</div>${en}` +
+      `<div class="sec" style="grid-column:1/-1">ボス（${bk.length} / ${Object.keys(BOSSES).length}）</div>${bs}`;
+  }
   let bookBack = null;
   function showBook(back) {
     bookBack = back;
@@ -294,7 +304,7 @@ const UI = (() => {
       const got = Save.data.reacts.includes(r.id);
       const ing = r.ing.map(k => k === '*' ? '<i class="qdrop"></i>' : dropHTML(k)).join('<span>＋</span>');
       return `<div class="rec${got ? '' : ' un'}"><div class="nm" style="color:${got ? r.color : ''}">${got ? esc(r.name) : '？？？'}</div><div class="ing">${ing}</div><div class="ds">${esc(r.desc)}</div></div>`;
-    }).join('');
+    }).join('') + compendium();
   }
 
   // ---------- bar ----------

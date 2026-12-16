@@ -84,6 +84,7 @@ const Audio = (() => {
     { root: 43, scale: [0, 3, 5, 6, 7, 10], bpm: 124, prog: [0, 2, 3, 1] }, // G blues
     { root: 47, scale: [0, 1, 5, 7, 8], bpm: 132, prog: [0, 1, 0, 4] },    // B phrygian-ish
     { root: 48, scale: [0, 2, 4, 7, 9], bpm: 92, prog: [0, 3, 4, 3] },     // bar: C major pent
+    { root: 40, scale: [0, 1, 3, 6, 7, 10], bpm: 150, prog: [0, 1, 0, 3], boss: true }, // boss: E locrian-ish, fast
   ];
   const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
   function tick() {
@@ -103,6 +104,7 @@ const Audio = (() => {
         tone(mtof(th.root + oct + s[idx]), spb * 0.9, 'square', 0.13, 1, musBus, when);
       }
       if (theme !== 4 && st % 4 === 2) noise(0.04, 0.05, 6000, 2, when);
+      if (th.boss) { if (st % 4 === 0) tone(55, 0.12, 'sine', 0.45, 0.5, musBus, when); if (st % 8 === 4) noise(0.09, 0.12, 1800, 1, when); if (st % 2 === 1) tone(mtof(th.root + s[(deg + 2) % s.length]), spb * 0.5, 'sawtooth', 0.05, 1, musBus, when); }
       nextTime += spb; step++;
     }
   }

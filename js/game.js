@@ -909,7 +909,7 @@ const Game = (() => {
     return d;
   }
   function newRun(d, c, opts) {
-    if (d) runCfg = { d, heat: (opts && opts.heat) || 0, daily: (opts && opts.daily) || null };
+    if (d) runCfg = { d, heat: (opts && opts.heat) || 0, daily: (opts && opts.daily) || null, rush: !!(opts && opts.rush) };
     if (c) charId = c;
     const dl = runCfg.daily;
     if (dl) charId = dl.char;
@@ -939,7 +939,40 @@ const Game = (() => {
     Save.data.runs++; Save.write();
     UI.relics(p);
     if (dl) setTimeout(() => UI.banner(`本日のスペシャル：${MUTS[dl.mut].name}`, MUTS[dl.mut].desc, 2.2), 300);
+    if (runCfg.rush) {
+      for (let i = 0; i < 9; i++) p.ess[pick(ESS_IDS)]++;
+      rushStage = 0;
+      rushList = [0, 1, 2, 3].map(f => pick(FLOORS[f].bosses));
+      if ((Save.data.stats.bossKilled || []).includes('owner')) rushList.push('owner');
+      UI.openBar('rush', () => { mode = 'play'; offerRelics(['rare', 'epic'], 'ボスラッシュ：最初のレリック（1/2）', () => offerRelics(['rare', 'epic', 'legendary'], 'ボスラッシュ：最初のレリック（2/2）', rushFight)); });
+      return;
+    }
     UI.openBar('intro', startFloor);
+  }
+  // ---------- boss rush ----------
+  let rushStage = 0, rushList = [];
+  function rushFight() {
+    const k = rushList[rushStage];
+    floor = k === 'owner' ? 4 : rushStage; floorBoss = k; roomIdx = ROOMS_PER_FLOOR; p.route = [];
+    bg = Draw.makeBg(W, H, FLOORS[floor], WALL);
+    mode = 'play';
+    enterRoom('boss');
+    UI.banner(`ボスラッシュ ${rushStage + 1} / ${rushList.length}`, BOSSES[k].name, 1.6);
+  }
+  function rushNext() {
+    rushStage++;
+    if (rushStage < rushList.length) { p.hp = Math.min(p.s.maxHp, p.hp + 1); UI.openBar('rushmid', rushFight); return; }
+    // cleared
+    const D = Save.data; D.rush = D.rush || { best: 0, clears: 0 };
+    const t = Math.round(runTime), first = !D.rush.best || t < D.rush.best;
+    D.rush.clears++; if (first) D.rush.best = t;
+    Ach.give('rush'); if (t < 360) Ach.give('rushFast');
+    recordRun(true); Save.write(); Audio.S.win();
+    mode = 'modal';
+    const tips = payTips(true);
+    const fmt = s => `${Math.floor(s / 60)}分${String(s % 60).padStart(2, '0')}秒`;
+    UI.modal({ title: 'ボスラッシュ制覇！', noteHTML: `<b style="color:#ffc83d">タイム ${fmt(t)}</b>${first ? '　<span style="color:#ff4fa6">最速記録！</span>' : `　（最速 ${fmt(D.rush.best)}）`}　被弾 ${p.hits}回　チップ +${tips}（所持 ${D.tips}）`, body: UI.runSummary(p, runTime, floor, 0),
+      buttons: [{ label: 'もう一度', cls: 'big', fn: () => { UI.close(); newRun(); } }, { label: 'タイトルへ', fn: () => { UI.close(); toTitle(); } }] });
   }
   function saveCkpt() {
     const sp = JSON.parse(JSON.stringify(p, (k, v) => (k === 'dashHit' || k === 'afterimg') ? undefined : v));
@@ -974,6 +1007,7 @@ const Game = (() => {
   }
   function toBar() {
     UI.fade(false);
+    if (runCfg.rush) { rushNext(); return; }
     const best = Save.data.best;
     if (Math.min(floor, 3) + loop * 4 + 1 > best) { Save.data.best = Math.min(floor, 3) + loop * 4 + 1; Save.write(); }
     if (floor >= 3) {
@@ -1016,7 +1050,7 @@ const Game = (() => {
     const prog = floor * 7 + roomIdx + loop * 28;
     const reacts = Object.values(p.reacts).reduce((a, b) => a + b, 0);
     const mult = { soft: 0.7, rock: 1, straight: 1.5 }[diff.id] * (1 + 0.15 * runCfg.heat) * (runCfg.daily ? 1.2 : 1);
-    const t = Math.round((prog * 3 + p.kills * 0.15 + p.bosses * 15 + reacts * 0.05 + (won ? 40 : 0)) * mult * p.s.tipMul);
+    const t = runCfg.rush ? Math.round((p.bosses * 18 + (won ? 50 : 0)) * p.s.tipMul) : Math.round((prog * 3 + p.kills * 0.15 + p.bosses * 15 + reacts * 0.05 + (won ? 40 : 0)) * mult * p.s.tipMul);
     Save.data.tips += t; Save.data.tipsTotal += t; Save.write();
     return t;
   }
@@ -1024,23 +1058,24 @@ const Game = (() => {
   function recordRun(won) {
     const D = Save.data;
     const prog = floor * 7 + roomIdx + loop * 28 + (won ? 7 : 0);
-    const h = { t: Date.now(), d: runCfg.d, heat: runCfg.heat, daily: runCfg.daily ? runCfg.daily.key : null, c: charId, fl: floor, lp: loop, won, kills: p.kills, time: Math.round(runTime), relics: p.relics.slice(-8), el: { ...p.el }, rec: Object.keys(p.rec) };
+    const h = { t: Date.now(), d: runCfg.d, rush: runCfg.rush ? rushStage + (won ? 0 : 1) : 0, rn: runCfg.rush ? rushList.length : 0, heat: runCfg.heat, daily: runCfg.daily ? runCfg.daily.key : null, c: charId, fl: floor, lp: loop, won, kills: p.kills, time: Math.round(runTime), relics: p.relics.slice(-8), el: { ...p.el }, rec: Object.keys(p.rec) };
     D.hist = [h, ...(D.hist || [])].slice(0, 10);
     if (runCfg.daily) { D.daily = D.daily || {}; const k = runCfg.daily.key; if (!D.daily[k] || D.daily[k].prog < prog) D.daily[k] = { prog, fl: floor, lp: loop, won }; }
     Save.write();
   }
   api.runCfg = () => runCfg;
   function gameOver() {
+    if (mode === 'dead') return;
     mode = 'dead'; slow = 1.6; timers = [];
     Audio.S.die();
     const reached = Math.min(floor, 3) + loop * 4 + 1;
-    if (reached > Save.data.best) Save.data.best = reached;
+    if (!runCfg.rush && reached > Save.data.best) Save.data.best = reached;
     Save.data.kills += p.kills; Save.write();
-    recordRun(false); clearCkpt();
+    recordRun(false); if (!runCfg.rush) clearCkpt();
     const tips = payTips(false);
     setTimeout(() => {
       UI.hud(false);
-      UI.modal({ title: '酔いつぶれた…', note: `B${floor + 1}F ${FLOORS[floor].name}${loop ? `（おかわり${loop}杯目）` : ''} の ${roomIdx + 1} 部屋目で倒れた。チップ +${tips}（所持 ${Save.data.tips}）`, body: UI.runSummary(p, runTime, floor, loop),
+      UI.modal({ title: '酔いつぶれた…', note: `${runCfg.rush ? `ボスラッシュ ${rushStage + 1} / ${rushList.length} 戦目で倒れた。` : `B${floor + 1}F ${FLOORS[floor].name}${loop ? `（おかわり${loop}杯目）` : ''} の ${roomIdx + 1} 部屋目で倒れた。`}チップ +${tips}（所持 ${Save.data.tips}）`, body: UI.runSummary(p, runTime, floor, loop),
         buttons: [{ label: 'もう一杯（再挑戦）', cls: 'big', fn: () => { UI.close(); newRun(); } }, { label: 'タイトルへ', fn: () => { UI.close(); toTitle(); } }] });
     }, 900);
   }
@@ -1050,8 +1085,8 @@ const Game = (() => {
   function pause() {
     if (mode !== 'play') return;
     mode = 'modal';
-    UI.modal({ title: '一時停止', note: `中断すると、次はこのフロア（B${floor + 1}F）の最初から再開できる。`, body: UI.buildView(p), wide: true,
-      buttons: [{ label: '再開', cls: 'go', fn: () => { UI.close(); mode = 'play'; } }, { label: '設定', fn: () => UI.settings(() => { mode = 'play'; pause(); }) }, { label: '中断してタイトルへ', fn: () => { UI.close(); toTitle(); } }, { label: 'あきらめる', fn: () => UI.ask('あきらめる', 'この挑戦をあきらめて、タイトルに戻りますか？（中断データも消える）', () => { UI.close(); recordRun(false); clearCkpt(); toTitle(); }, () => { mode = 'play'; pause(); }, 'あきらめる') }] });
+    UI.modal({ title: '一時停止', note: runCfg.rush ? `ボスラッシュ ${rushStage + 1} / ${rushList.length} 戦目。ボスラッシュは中断できない（タイトルに戻ると終わる）。` : `中断すると、次はこのフロア（B${floor + 1}F）の最初から再開できる。`, body: UI.buildView(p), wide: true,
+      buttons: [{ label: '再開', cls: 'go', fn: () => { UI.close(); mode = 'play'; } }, { label: '設定', fn: () => UI.settings(() => { mode = 'play'; pause(); }) }, { label: '中断してタイトルへ', fn: () => { UI.close(); toTitle(); } }, { label: 'あきらめる', fn: () => UI.ask('あきらめる', 'この挑戦をあきらめて、タイトルに戻りますか？（中断データも消える）', () => { UI.close(); recordRun(false); if (!runCfg.rush) clearCkpt(); toTitle(); }, () => { mode = 'play'; pause(); }, 'あきらめる') }] });
   }
 
   // ---------- tutorial (first runs) ----------

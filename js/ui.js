@@ -82,7 +82,7 @@ const UI = (() => {
       const rel = h.relics.map(id => RELIC_BY_ID[id]).filter(Boolean).map(r => `<span style="color:${RARITY[r.r].color}" title="${esc(r.name)}">${r.ic}</span>`).join('');
       const rec = h.rec.map(id => RECIPES.find(r => r.id === id)).filter(Boolean).map(r => esc(r.name)).join('・');
       return `<div class="hrow${h.won ? ' won' : ''}"><div class="hl"><b style="color:${c ? c.look.band : '#fff'}">${esc(c ? c.name : h.c)}</b><span>${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}</span></div>
-        <div class="hm"><b>${fmtFloor(h.fl, h.lp, h.won)}</b>　${esc(DIFFS[h.d].name)}${h.heat ? `　<span style="color:#ff6a3d">LC${h.heat}</span>` : ''}${h.daily ? '　<span style="color:#ffc83d">スペシャル</span>' : ''}<br><small>${h.kills}体　${Math.floor(h.time / 60)}分${h.time % 60}秒</small></div>
+        <div class="hm"><b>${h.rush ? (h.won ? '制覇' : `${h.rush} / ${h.rn} 戦目`) : fmtFloor(h.fl, h.lp, h.won)}</b>　${h.rush ? '' : esc(DIFFS[h.d].name)}${h.heat ? `　<span style="color:#ff6a3d">LC${h.heat}</span>` : ''}${h.daily ? '　<span style="color:#ffc83d">スペシャル</span>' : ''}${h.rush ? '　<span style="color:#ff4fa6">ボスラッシュ</span>' : ''}<br><small>${h.kills}体　${Math.floor(h.time / 60)}分${h.time % 60}秒</small></div>
         <div class="hb">${els || '<small>属性なし</small>'}<br><span class="hrel">${rel}</span>${rec ? `<br><small>★${rec}</small>` : ''}</div></div>`;
     }).join('');
     modal({ title: 'これまでの挑戦', note: '直近10回。勝っても負けても、どんなビルドだったかが残る。', wide: true,
@@ -329,6 +329,9 @@ const UI = (() => {
     $('bCont').classList.toggle('hide', !ck);
     if (ck) { const c = CHAR_BY_ID[ck.charId]; $('bCont').textContent = `続きから（${c ? c.name : ''}・B${ck.floor + 1}F${ck.loop ? ` +${ck.loop}` : ''}）`; }
     const today = (d.daily || {})[todayKey()];
+    const rb = d.rush && d.rush.best;
+    $('bRush').disabled = !d.clears;
+    $('bRush').textContent = !d.clears ? 'ボスラッシュ（1回クリアで解放）' : rb ? `ボスラッシュ（最速 ${Math.floor(rb / 60)}:${String(rb % 60).padStart(2, '0')}）` : 'ボスラッシュ ★NEW';
     $('bDaily').textContent = today ? `本日のスペシャル（${fmtFloor(today.fl, today.lp, today.won)}）` : '本日のスペシャル ★NEW';
     $('records').innerHTML = `<b style="color:#ffc83d">チップ ${d.tips}</b>${d.heatMax ? `　<b style="color:#ff6a3d">ラストコール Lv${d.heatMax} 解放</b>` : ''}<br>` + (d.runs ? `${cb ? 'クリア：' + cb + '<br>' : ''}${d.best ? `最高到達 B${((d.best - 1) % 4) + 1}F${d.best > 4 ? ` +${Math.floor((d.best - 1) / 4)}` : ''}　/　` : ''}クリア ${d.clears}回　/　発見レシピ ${d.found.length}/${RECIPES.length}　/　挑戦 ${d.runs}回` : '最初の一杯をどうぞ。');
   }
@@ -390,7 +393,7 @@ const UI = (() => {
     slots = []; onLeave = leave; mood = ending ? 'smile' : '';
     $('bar').classList.remove('hide'); $('dNext').style.visibility = '';
     $('mixed').innerHTML = '';
-    $('bNext').textContent = field ? '戦闘に戻る' : ending ? '乾杯する' : (key === 'intro' || key === 'loop' ? 'ダンジョンへ降りる' : '次のフロアへ');
+    $('bNext').textContent = field ? '戦闘に戻る' : ending ? '乾杯する' : key === 'rush' ? 'ボスラッシュ開始' : key === 'rushmid' ? '次のボスへ' : (key === 'intro' || key === 'loop' ? 'ダンジョンへ降りる' : '次のフロアへ');
     renderMix();
     if (field) { Audio.S.click(); return; }
     lines = STORY[key].slice();

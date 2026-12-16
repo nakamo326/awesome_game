@@ -38,5 +38,10 @@
     $('title').classList.add('hide');
     UI.dailyView(sp => { UI.close(); Game.newRun('rock', sp.char, { daily: sp }); }, () => { UI.close(); UI.showTitle(); });
   }
+  $('bRush').onclick = () => {
+    Audio.init(); Audio.S.click();
+    $('title').classList.add('hide');
+    UI.chooseChar(c => { Save.data.lastChar = c; Save.write(); UI.close(); Game.newRun('rock', c, { rush: true }); }, () => { UI.close(); UI.showTitle(); });
+  };
   window.addEventListener('pointerdown', () => { if (Game.mode === 'title') { Audio.init(); Audio.music(4); } }, { once: true });
 }

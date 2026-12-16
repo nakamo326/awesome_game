@@ -162,8 +162,13 @@ ul.how b{color:var(--gold)}
 #skill.ready{border-color:#ffc83d;box-shadow:0 0 12px #ffc83d88;animation:skp 1s infinite}
 #skill.ready #skFill{background:linear-gradient(90deg,#ffc83d88,#ff4fa6aa)}
 @keyframes skp{50%{box-shadow:0 0 22px #ffc83d}}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.keys .sec{grid-column:1/-1;font-size:13px;color:#a79fc4}
+.kb{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 10px;font-size:13px}
+.kb b{color:#38f0ff;font-family:"DotGothic16",monospace}
+.kb.wait{border-color:#ffc83d}.kb.wait b{color:#ffc83d}
 .padf{outline:3px solid var(--cyan)!important;outline-offset:2px}
-label.set{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 3.5em;align-items:center;gap:12px;margin:10px 0;font-weight:800}
+label.set{display:grid;grid-template-columns:minmax(0,17em) minmax(0,1fr) 3.5em;align-items:center;gap:12px;margin:10px 0;font-weight:800}
 label.set input[type=range]{width:100%;accent-color:#ff3d9a;min-height:28px}
 label.set input[type=checkbox]{width:24px;height:24px;accent-color:#ff3d9a}
 .evt{font-size:16px;margin:.4em 0 1em}

@@ -475,6 +475,14 @@ const HEAT = [
 ];
 const HEAT_MAX = HEAT.length;
 
+// ---------- loop twists (one per floor from the first refill on) ----------
+const NIGHT_MODS = {
+  blackout: { name: '停電の夜', desc: '明かりは自分のまわりだけ' },
+  vip:      { name: 'VIP集団', desc: 'エリートがよく出る' },
+  haste:    { name: '早回し', desc: '敵がすばやい' },
+  tips:     { name: 'チップの雨', desc: 'コインが2倍落ちる' },
+};
+
 // ---------- daily special ----------
 const MUTS = {
   glass:  { name: 'ガラスの靴', desc: '最大ハートが3。そのかわりダメージ+60%。' },

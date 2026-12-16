@@ -50,7 +50,12 @@ const Audio = (() => {
   let vb = 0.6, vs = 0.8;
   function setVol(b, s) { vb = b; vs = s; if (musBus) musBus.gain.value = 0.36 * vb; if (sfxBus) sfxBus.gain.value = 0.85 * vs; }
   const S = {
-    shoot() { if (throttle('shoot', 55)) return; tone(880 + Math.random() * 120, 0.06, 'square', 0.05, 0.5); },
+    // the shot's timbre follows the strongest element: fire=low saw, ice=bright sine, volt=buzzy square, venom=wobbly triangle, void=deep sine
+    shoot(el) {
+      if (throttle('shoot', 55)) return;
+      const v = { fire: [520, 'sawtooth', 0.035], ice: [1320, 'sine', 0.06], volt: [990, 'square', 0.045], venom: [660, 'triangle', 0.07], void: [330, 'sine', 0.08] }[el] || [880, 'square', 0.05];
+      tone(v[0] + Math.random() * v[0] * 0.12, 0.06, v[1], v[2], 0.5);
+    },
     hit() { if (throttle('hit', 35)) return; tone(300 + Math.random() * 80, 0.05, 'triangle', 0.12, 0.6); },
     crit() { if (throttle('crit', 60)) return; tone(1400, 0.08, 'square', 0.08, 0.6); tone(2100, 0.06, 'triangle', 0.06, 0.8, sfxBus, 0.02); },
     kill() { if (throttle('kill', 40)) return; noise(0.18, 0.25, 900, 0.8); tone(200, 0.15, 'sawtooth', 0.08, 0.4); },

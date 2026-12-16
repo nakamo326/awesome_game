@@ -1,10 +1,16 @@
+// ---------- key bindings ----------
+const DEFAULT_KEYS = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', dash: 'Space', skill: 'KeyQ', shaker: 'KeyE', auto: 'KeyF' };
+const KEY_LABELS = { up: '上', down: '下', left: '左', right: '右', dash: 'ダッシュ', skill: '必殺技', shaker: 'シェイカー', auto: 'オート射撃' };
+const keyName = c => !c ? '―' : c.startsWith('Key') ? c.slice(3) : c.startsWith('Digit') ? c.slice(5) : ({ Space: 'Space', ShiftLeft: '左Shift', ShiftRight: '右Shift', ControlLeft: '左Ctrl', ControlRight: '右Ctrl', AltLeft: '左Alt', AltRight: '右Alt', Tab: 'Tab', Enter: 'Enter', Backspace: 'BS' }[c] || c);
+
 // ---------- persistent records ----------
 const Save = (() => {
   const KEY = 'neonShaker.v1';
   let data = { found: [], reacts: [], best: 0, clears: 0, runs: 0, kills: 0, clearsBy: {}, settings: {}, tips: 0, tipsTotal: 0, perks: {}, chars: { mina: true }, ach: {}, stats: {} };
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) data = Object.assign(data, s); } catch (e) { /* storage unavailable */ }
-  data.settings = Object.assign({ bgm: 0.6, sfx: 0.8, shake: 1, nums: true, auto: false, glyph: true }, data.settings);
-  const fresh = () => ({ found: [], reacts: [], best: 0, clears: 0, runs: 0, kills: 0, clearsBy: {}, settings: { bgm: 0.6, sfx: 0.8, shake: 1, nums: true, auto: false, glyph: true }, tips: 0, tipsTotal: 0, perks: {}, chars: { mina: true }, ach: {}, stats: {} });
+  data.settings = Object.assign({ bgm: 0.6, sfx: 0.8, shake: 1, nums: true, auto: false, glyph: true, flash: true }, data.settings);
+  data.settings.keys = Object.assign({ ...DEFAULT_KEYS }, data.settings.keys);
+  const fresh = () => ({ found: [], reacts: [], best: 0, clears: 0, runs: 0, kills: 0, clearsBy: {}, settings: { bgm: 0.6, sfx: 0.8, shake: 1, nums: true, auto: false, glyph: true, flash: true, keys: { ...DEFAULT_KEYS } }, tips: 0, tipsTotal: 0, perks: {}, chars: { mina: true }, ach: {}, stats: {} });
   return { data, write() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* ignore */ } },
     reset() { for (const k of Object.keys(data)) delete data[k]; Object.assign(data, fresh()); this.write(); } };
 })();
@@ -50,6 +56,17 @@ const UI = (() => {
     modal({ title, note: text, buttons: [{ label: yesLabel, cls: 'big', fn: yes }, { label: 'やめる', cls: 'go', fn: no }] });
     const b = $('mBtns').querySelector('.go'); if (b) b.focus();
   }
+  let capture = null;
+  window.addEventListener('keydown', e => {
+    if (!capture) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const st = Save.data.settings, a = capture; capture = null;
+    if (e.code !== 'Escape' && !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyP', 'KeyM'].includes(e.code)) {
+      for (const k of Object.keys(st.keys)) if (st.keys[k] === e.code && k !== a) st.keys[k] = st.keys[a];  // swap on conflict
+      st.keys[a] = e.code; Save.write(); Audio.S.coin();
+    } else Audio.S.deny();
+    $('mBody').querySelectorAll('.kb[data-a]').forEach(b => { b.classList.remove('wait'); b.querySelector('b').textContent = keyName(st.keys[b.dataset.a]); });
+  }, true);
   function achList(back) {
     const got = ACHS.filter(a => Save.data.ach[a.id]).length;
     modal({ title: '実績', note: `${got} / ${ACHS.length} 達成　―　達成するとチップがもらえる。`, wide: true,
@@ -100,7 +117,7 @@ const UI = (() => {
         Object.entries(p.rec).map(([id, n]) => { const r = RECIPES.find(x => x.id === id); return `<span class="el" style="color:#ffc83d">★${esc(r.name)}${n > 1 ? '×' + n : ''}</span>`; }).join('');
     }
     { const S = SKILLS[Game.charId], k = Math.min(1, p.sk / Game.skNeed()), el = $('skill');
-      if (el.dataset.k !== String(k)) { el.dataset.k = k; el.classList.toggle('ready', k >= 1); $('skFill').style.width = `${k * 100}%`; $('skName').textContent = k >= 1 ? `${S.name}　［Q / Ⓑ］` : S.name; } }
+      if (el.dataset.k !== String(k)) { el.dataset.k = k; el.classList.toggle('ready', k >= 1); $('skFill').style.width = `${k * 100}%`; $('skName').textContent = k >= 1 ? `${S.name}　［${keyName(Save.data.settings.keys.skill)} / Ⓑ］` : S.name; } }
     if (boss) $('bossFill').style.width = `${Math.max(0, boss.hp / boss.maxHp) * 100}%`;
   }
   function relics(p) {
@@ -137,7 +154,7 @@ const UI = (() => {
     bannerT = setTimeout(() => el.classList.remove('on'), dur * 1000);
   }
   function fade(on) { $('fade').classList.toggle('on', on); }
-  function flashHurt() { const f = $('fade'); f.style.background = '#ff2a55'; f.style.transition = 'none'; f.style.opacity = '0.35'; requestAnimationFrame(() => { f.style.transition = 'opacity .35s'; f.style.opacity = ''; setTimeout(() => (f.style.background = ''), 400); }); }
+  function flashHurt() { const f = $('fade'); f.style.background = '#ff2a55'; f.style.transition = 'none'; f.style.opacity = Save.data.settings.flash ? '0.35' : '0.1'; requestAnimationFrame(() => { f.style.transition = 'opacity .35s'; f.style.opacity = ''; setTimeout(() => (f.style.background = ''), 400); }); }
 
   // ---------- modal ----------
   function modal({ title, note = '', noteHTML = '', body = '', buttons = [], wide = false }) {
@@ -228,15 +245,20 @@ const UI = (() => {
     const row = (id, label, v) => `<label class="set"><span>${label}</span><input type="range" id="${id}" min="0" max="100" step="5" value="${Math.round(v * 100)}"><b id="${id}V">${Math.round(v * 100)}%</b></label>`;
     const chk = (id, label, v) => `<label class="set"><span>${label}</span><input type="checkbox" id="${id}" ${v ? 'checked' : ''}></label>`;
     modal({ title: '設定', note: '変更はすぐに反映され、このブラウザに保存される。',
-      body: row('sBgm', 'BGM', st.bgm) + row('sSfx', '効果音', st.sfx) + row('sShake', '画面の揺れ', st.shake) + chk('sNums', 'ダメージ数字を表示', st.nums) + chk('sAuto', 'オート射撃を最初からON', st.auto) + chk('sGlyph', '属性を記号でも表示（▲◆ϟ●✦）', st.glyph) +
-        `<p class="note">ゲームパッド：左スティック 移動／右スティック 照準と射撃／A・LB ダッシュ／X シェイカー／Start 一時停止。メニューは十字キーで選んで A で決定。</p>`,
+      body: row('sBgm', 'BGM', st.bgm) + row('sSfx', '効果音', st.sfx) + row('sShake', '画面の揺れ', st.shake) + chk('sNums', 'ダメージ数字を表示', st.nums) + chk('sAuto', 'オート射撃を最初からON', st.auto) + chk('sGlyph', '属性を記号でも表示（▲◆ϟ●✦）', st.glyph) + chk('sFlash', '被弾時の画面フラッシュ（OFFで弱める）', st.flash) +
+        `<div class="keys"><div class="sec">キー設定（クリックして新しいキーを押す。矢印キーでの移動はいつでも使える）</div>${Object.keys(DEFAULT_KEYS).map(a => `<button class="kb" data-a="${a}"><span>${KEY_LABELS[a]}</span><b>${keyName(st.keys[a])}</b></button>`).join('')}<button class="kb" id="kReset"><span>初期設定に戻す</span></button></div>` +
+        `<p class="note">ゲームパッド：左スティック 移動／右スティック 照準と射撃／A・LB ダッシュ／B 必殺技／X シェイカー／Y オート射撃／Start 一時停止。メニューは十字キーで選んで A で決定。</p>`,
       buttons: [{ label: 'もどる', cls: 'go', fn: back }, { label: 'フルスクリーン', fn: () => { const el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); } }, { label: '記録を消す', fn: () => ask('記録を消す', 'すべての記録（チップ・解放・実績・レシピ帳・中断データ）を消します。元に戻せません。', () => { Save.reset(); Audio.setVol(Save.data.settings.bgm, Save.data.settings.sfx); toast('記録を消した', 'はじめからどうぞ'); settings(back); }, () => settings(back), '消す') }, { label: 'チュートリアルをもう一度', fn: () => { Save.data.stats.tut = {}; Save.write(); toast('チュートリアル', '次のプレイでヒントがもう一度出る'); } }] });
     const upd = () => {
-      st.bgm = $('sBgm').value / 100; st.sfx = $('sSfx').value / 100; st.shake = $('sShake').value / 100; st.nums = $('sNums').checked; st.auto = $('sAuto').checked; st.glyph = $('sGlyph').checked;
+      st.bgm = $('sBgm').value / 100; st.sfx = $('sSfx').value / 100; st.shake = $('sShake').value / 100; st.nums = $('sNums').checked; st.auto = $('sAuto').checked; st.glyph = $('sGlyph').checked; st.flash = $('sFlash').checked;
       ['sBgm', 'sSfx', 'sShake'].forEach(id => $(id + 'V').textContent = $(id).value + '%');
       Audio.setVol(st.bgm, st.sfx); Save.write();
     };
-    ['sBgm', 'sSfx', 'sShake', 'sNums', 'sAuto', 'sGlyph'].forEach(id => $(id).oninput = upd);
+    ['sBgm', 'sSfx', 'sShake', 'sNums', 'sAuto', 'sGlyph', 'sFlash'].forEach(id => $(id).oninput = upd);
+    $('mBody').querySelectorAll('.kb[data-a]').forEach(btn => btn.onclick = () => {
+      Audio.S.click(); capture = btn.dataset.a; btn.querySelector('b').textContent = 'キーを押す…'; btn.classList.add('wait');
+    });
+    $('kReset').onclick = () => { st.keys = { ...DEFAULT_KEYS }; Save.write(); settings(back); };
     $('sGlyph').onchange = () => { upd(); sig = ''; };
     $('sSfx').onchange = () => Audio.S.coin();
   }
@@ -424,5 +446,5 @@ const UI = (() => {
   $('bSet').onclick = () => { $('title').classList.add('hide'); settings(() => { close(); showTitle(); }); };
   document.querySelectorAll('.back').forEach(b => b.onclick = () => { b.closest('.ov').classList.add('hide'); });
 
-  return { ask, toast, hint, achList, history, dailyView, card, chooseChar, padFocus, padPress, padBack, settings, blocking, hud, hudTick, relics, bossBar, banner, fade, flashHurt, modal, close, relicChoice, shop, buildView, runSummary, showTitle, showBook, openBar };
+  return { capturing: () => !!capture, ask, toast, hint, achList, history, dailyView, card, chooseChar, padFocus, padPress, padBack, settings, blocking, hud, hudTick, relics, bossBar, banner, fade, flashHurt, modal, close, relicChoice, shop, buildView, runSummary, showTitle, showBook, openBar };
 })();

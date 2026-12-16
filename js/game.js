@@ -11,7 +11,7 @@ const Game = (() => {
   let mode = 'title';        // title | play | modal | bar | dead
   let floor = 0, loop = 0, roomIdx = 0, room = null;
   let enemies = [], pb = [], eb = [], pickups = [], parts = [], texts = [], areas = [], holes = [], bolts = [], spawns = [], warns = [];
-  let bg = null, time = 0, shake = 0, hitstop = 0, slow = 0, shopVisited = false, runTime = 0;
+  let bg = null, time = 0, shake = 0, hitstop = 0, slow = 0, nightMod = null, shopVisited = false, runTime = 0;
   let boss = null, eid = 1, transition = null, diff = DIFFS.rock, charId = 'mina', floorBoss = 'grog';
   const input = { keys: {}, mx: W / 2, my: H / 2, down: false, right: false, auto: false };
 
@@ -68,7 +68,7 @@ const Game = (() => {
     const hpMul = (1 + 0.4 * floor + 0.06 * roomIdx) * (1 + loop * 1.3) * (elite ? 3.4 : 1) * diff.hp * (p.s.curse || 1);
     const e = {
       id: eid++, type, x, y, vx: 0, vy: 0, r: d.r * (elite ? 1.45 : 1), hp: d.hp * hpMul, maxHp: d.hp * hpMul,
-      speed: d.speed * (1 + 0.05 * floor + loop * 0.1) * (elite ? 1.1 : 1) * diff.spd, color: d.color, ai: d.ai, elite, seed: Math.random() * 10,
+      speed: d.speed * (1 + 0.05 * floor + loop * 0.1) * (elite ? 1.1 : 1) * diff.spd * (nightMod === 'haste' ? 1.18 : 1), color: d.color, ai: d.ai, elite, seed: Math.random() * 10,
       t: rand(0.5, 2), state: 'walk', flash: 0, burn: 0, burnDps: 0, poison: 0, pstacks: 0, slow: 0, slowAmt: 0, frozen: 0,
       dotAcc: 0, dotT: 0, orbCd: 0, wind: 0, dashA: 0, spin: 0, split: d.split,
       elem: pick(ESS_IDS), rcd: 0, shock: 0, vmark: 0, stun: 0, brittle: 0, bt: rand(1, 2),
@@ -106,7 +106,7 @@ const Game = (() => {
     }
     if (type === 'curse') { for (let w = 0; w < waves.length; w++) waves[w].push([pick(f.pool.filter(t => t !== 'turret')), true]); }
     else if (type === 'elite') { waves[1].push([pick(f.pool.filter(t => t !== 'turret')), true]); waves[0].push([pick(f.pool.filter(t => t !== 'turret')), true]); }
-    else if (floor + loop + roomIdx >= 2 && Math.random() < diff.elite) waves[waves.length - 1].push([pick(f.pool.filter(t => t !== 'turret')), true]);
+    else if (floor + loop + roomIdx >= 2 && Math.random() < diff.elite + (nightMod === 'vip' ? 0.45 : 0)) waves[waves.length - 1].push([pick(f.pool.filter(t => t !== 'turret')), true]);
     return waves;
   }
 
@@ -337,7 +337,7 @@ const Game = (() => {
 
   // ---------- drops ----------
   function dropEss(x, y, k = pick(ESS_IDS)) { pickups.push({ kind: 'ess', ess: k, x, y, vx: rand(-80, 80), vy: rand(-80, 80), t: 0 }); }
-  function dropCoins(x, y, n) { n = Math.round(n * p.s.coinMul); for (let i = 0; i < n; i++) pickups.push({ kind: 'coin', x, y, vx: rand(-160, 160), vy: rand(-160, 160), t: 0 }); }
+  function dropCoins(x, y, n) { n = Math.round(n * p.s.coinMul * (nightMod === 'tips' ? 2 : 1)); for (let i = 0; i < n; i++) pickups.push({ kind: 'coin', x, y, vx: rand(-160, 160), vy: rand(-160, 160), t: 0 }); }
   function dropHeart(x, y) { pickups.push({ kind: 'heart', x, y, vx: rand(-60, 60), vy: rand(-60, 60), t: 0 }); }
 
   // ---------- combat ----------
@@ -354,7 +354,7 @@ const Game = (() => {
     for (let i = 0; i < p.s.backShot; i++) mk(a0 + Math.PI + (i - (p.s.backShot - 1) / 2) * 0.2);
     if (R('hellfire') && p.shotN % Math.max(2, 7 - R('hellfire')) === 0) mk(a0, { kind: 'fireball', r: 13, dmg: dmg * 3, pierce: 0, vx: Math.cos(a0) * spd * 0.7, vy: Math.sin(a0) * spd * 0.7, life: p.s.range * 1.4 });
     if (p.s.ringEvery && p.shotN % p.s.ringEvery === 0) for (let i = 0; i < 16; i++) mk(a0 + i * Math.PI / 8, { gen: 1 });
-    Audio.S.shoot();
+    { let top = null, lv = 0; for (const k of ESS_IDS) if (p.el[k] > lv) { lv = p.el[k]; top = k; } Audio.S.shoot(top); }
   }
 
   function damage(e, amount, crit = false, color = null, show = true) {
@@ -891,7 +891,7 @@ const Game = (() => {
     const dl = runCfg.daily;
     if (dl) charId = dl.char;
     diff = makeDiff(DIFFS[runCfg.d], runCfg.heat, dl && dl.mut);
-    timers = [];
+    timers = []; nightMod = null;
     p = newPlayer(); floor = 0; loop = 0; roomIdx = 0; shopVisited = false; runTime = 0; time = 0;
     const ch = CHAR_BY_ID[charId];
     p.s.maxHp += perk('spare'); p.hp = p.s.maxHp;
@@ -934,11 +934,12 @@ const Game = (() => {
   function startFloor() {
     saveCkpt();
     roomIdx = 0; shopVisited = false; floorBoss = pick(FLOORS[floor].bosses); p.route = [];
+    nightMod = loop > 0 ? pick(Object.keys(NIGHT_MODS)) : null;
     bg = Draw.makeBg(W, H, FLOORS[floor], WALL);
     mode = 'play';
     Audio.music(floor);
     enterRoom('combat');
-    UI.banner(`B${floor + 1}F ${FLOORS[floor].name}`, loop ? `おかわり ${loop}杯目` : 'ネオン・シェイカー地下');
+    UI.banner(`B${floor + 1}F ${FLOORS[floor].name}`, loop ? `おかわり ${loop}杯目 ― 今夜の余興：${NIGHT_MODS[nightMod].name}（${NIGHT_MODS[nightMod].desc}）` : 'ネオン・シェイカー地下');
   }
   function startVip() {
     floor = 4; roomIdx = ROOMS_PER_FLOOR; floorBoss = 'owner'; p.route = [];
@@ -1020,7 +1021,6 @@ const Game = (() => {
   }
   function toTitle() { timers = []; mode = 'title'; UI.hud(false); UI.bossBar(null); UI.showTitle(); Audio.music(4); }
 
-  window.addEventListener('blur', () => { if (mode === 'play' && !UI.blocking()) pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !UI.blocking()) pause(); });
   function pause() {
     if (mode !== 'play') return;
@@ -1031,12 +1031,12 @@ const Game = (() => {
 
   // ---------- tutorial (first runs) ----------
   const TUT = [
-    { id: 'move', text: 'WASD で移動、マウスで狙って 左クリック で射撃（F でオート射撃）', pad: '左スティックで移動、右スティックで狙って射撃', when: () => floor === 0 && roomIdx === 0 && room.t > 0.6 },
-    { id: 'dash', text: 'Space か 右クリック でダッシュ。ダッシュ中は無敵！', pad: 'A / LB でダッシュ。ダッシュ中は無敵！', when: () => floor === 0 && roomIdx === 0 && room.t > 7 },
+    { id: 'move', text: '{up}{left}{down}{right} で移動、マウスで狙って 左クリック で射撃（{auto} でオート射撃）', pad: '左スティックで移動、右スティックで狙って射撃', when: () => floor === 0 && roomIdx === 0 && room.t > 0.6 },
+    { id: 'dash', text: '{dash} か 右クリック でダッシュ。ダッシュ中は無敵！', pad: 'A / LB でダッシュ。ダッシュ中は無敵！', when: () => floor === 0 && roomIdx === 0 && room.t > 7 },
     { id: 'drop', text: '色つきのしずく＝エッセンス。バーで3つ混ぜてカクテルにする', pad: null, when: () => pickups.some(k => k.kind === 'ess') },
-    { id: 'field', text: '部屋をクリアしたら E でその場でシェイク（フィールドシェイカー）', pad: '部屋をクリアしたら X でその場でシェイク', when: () => room.state === 'clear' && ESS_IDS.reduce((a, k) => a + p.ess[k], 0) >= 3 },
+    { id: 'field', text: '部屋をクリアしたら {shaker} でその場でシェイク（フィールドシェイカー）', pad: '部屋をクリアしたら X でその場でシェイク', when: () => room.state === 'clear' && ESS_IDS.reduce((a, k) => a + p.ess[k], 0) >= 3 },
     { id: 'door', text: '扉のアイコンで次の部屋の種類がわかる。上のルート表示で残り部屋を確認', pad: null, when: () => room.state === 'clear' && room.doors.length > 1 },
-    { id: 'skill', text: '技ゲージが満タン！ Q で必殺技（バーテンダーごとに違う）', pad: '技ゲージが満タン！ B ボタンで必殺技', when: () => p.sk >= skNeed() },
+    { id: 'skill', text: '技ゲージが満タン！ {skill} で必殺技（バーテンダーごとに違う）', pad: '技ゲージが満タン！ B ボタンで必殺技', when: () => p.sk >= skNeed() },
     { id: 'barrel', text: '赤い樽は撃つと爆発する。敵を巻き込もう（近くにいると自分も痛い）', pad: null, when: () => room.pillars.some(o => o.barrel) && room.t > 1.5 },
     { id: 'ice', text: '氷の床では自分は滑って速くなり、敵は凍えて遅くなる（氷の反応も起きる）', pad: null, when: () => (room.haz || []).some(h => h.k === 'ice') && room.t > 1.5 },
     { id: 'coil', text: '黄色い線が光ったら、テスラコイルの放電が来る。敵もしびれる', pad: null, when: () => (room.haz || []).some(h => h.k === 'coil') && room.t > 1.2 },
@@ -1046,7 +1046,7 @@ const Game = (() => {
   function tutorial(dt) {
     tutT -= dt; if (tutT > 0 || !room) return;
     const done = Save.data.stats.tut = Save.data.stats.tut || {};
-    for (const s of TUT) if (!done[s.id] && s.when()) { done[s.id] = 1; Save.write(); UI.hint((pad.on && s.pad) || s.text, 6); tutT = 6.5; return; }
+    for (const s of TUT) if (!done[s.id] && s.when()) { done[s.id] = 1; Save.write(); UI.hint((pad.on && s.pad) || s.text.replace(/\{(\w+)\}/g, (_, a) => keyName(Save.data.settings.keys[a])), 6); tutT = 6.5; return; }
   }
 
   // game-time timers: advance only while playing, dropped on death / title / new run
@@ -1088,7 +1088,8 @@ const Game = (() => {
     if (shake > 0) shake = Math.max(0, shake - dt * 30);
     // player movement
     let mx = 0, my = 0; const k = input.keys;
-    if (k.KeyW || k.ArrowUp) my -= 1; if (k.KeyS || k.ArrowDown) my += 1; if (k.KeyA || k.ArrowLeft) mx -= 1; if (k.KeyD || k.ArrowRight) mx += 1;
+    const KB = Save.data.settings.keys;
+    if (k[KB.up] || k.ArrowUp) my -= 1; if (k[KB.down] || k.ArrowDown) my += 1; if (k[KB.left] || k.ArrowLeft) mx -= 1; if (k[KB.right] || k.ArrowRight) mx += 1;
     if (pad.on) { mx += pad.lx; my += pad.ly; }
     const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; }
     p.moving = ml > 0.1;
@@ -1107,7 +1108,7 @@ const Game = (() => {
       const ice = (p.onIce ? 1.3 : 1) * (p.buffT > 0 ? 1.3 : 1); p.onIce = false;
       p.x += mx * p.s.speed * ice * dt; p.y += my * p.s.speed * ice * dt;
       if (ice > 1 && p.moving && Math.random() < 0.3) particle(p.x, p.y + 8, -mx * 60, -my * 60, '#bdf3ff', 0.3, 2);
-      if ((input.right || k.Space || pad.dash) && p.dashCdT <= 0) {
+      if ((input.right || k[KB.dash] || pad.dash) && p.dashCdT <= 0) {
         const d = ml > 0.2 ? [mx / ml, my / ml] : [Math.cos(p.aim), Math.sin(p.aim)];
         p.dashDir = d; p.dashT = 0.16; p.dashCdT = st.dashCd(); p.inv = Math.max(p.inv, p.s.dashInv); p.dashHit.clear(); Audio.S.dash();
       }
@@ -1383,12 +1384,17 @@ const Game = (() => {
     if (room.state === 'clear' && mode === 'play') {
       const tot = ESS_IDS.reduce((a, k) => a + p.ess[k], 0);
       ctx.textAlign = 'center'; ctx.font = 'bold 16px "M PLUS Rounded 1c", sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = '#000';
-      const msg = tot >= 3 ? `${pad.on ? 'X ボタン' : 'E キー'}：シェイカーで調合（雫 ${tot}）` : `雫 ${tot}／3 ― 調合には3つ必要`;
+      const msg = tot >= 3 ? `${pad.on ? 'X ボタン' : keyName(Save.data.settings.keys.shaker) + ' キー'}：シェイカーで調合（雫 ${tot}）` : `雫 ${tot}／3 ― 調合には3つ必要`;
       ctx.globalAlpha = tot >= 3 ? 0.75 + Math.sin(time * 5) * 0.25 : 0.6;
       ctx.strokeText(msg, W / 2, H - WALL - 14); ctx.fillStyle = tot >= 3 ? '#ffc83d' : '#d8cff3'; ctx.fillText(msg, W / 2, H - WALL - 14); ctx.globalAlpha = 1;
     }
     // dash cooldown ring
     if (p.dashCdT > 0) { ctx.strokeStyle = '#38f0ff88'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 20, -Math.PI / 2, -Math.PI / 2 + 6.283 * (1 - p.dashCdT / st.dashCd())); ctx.stroke(); }
+    if (nightMod === 'blackout' && room && room.type !== 'boss' && room.state !== 'clear') {
+      const lg = ctx.createRadialGradient(p.x, p.y, 90, p.x, p.y, 260); lg.addColorStop(0, '#00000000'); lg.addColorStop(1, '#000000e6');
+      ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
+      for (const b of eb) { ctx.fillStyle = '#ff4fa6aa'; ctx.beginPath(); ctx.arc(b.x, b.y, 2.5, 0, 7); ctx.fill(); }  // bullets stay faintly visible
+    }
     if (p.hp > 0 && p.hp <= Math.max(1, Math.floor(p.s.maxHp / 4)) && mode === 'play') {
       const a = 0.35 + Math.sin(time * 6.6) * 0.15;
       const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.62);
@@ -1518,11 +1524,13 @@ const Game = (() => {
   cv.addEventListener('contextmenu', e => e.preventDefault());
   window.addEventListener('keydown', e => {
     input.keys[e.code] = true;
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && mode === 'play') e.preventDefault();
+    if (UI.capturing()) return;
+    const KB = Save.data.settings.keys;
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', KB.dash].includes(e.code) && mode === 'play') e.preventDefault();
     if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); }
-    if (e.code === 'KeyF' && mode === 'play') { input.auto = !input.auto; UI.banner(input.auto ? 'オート射撃 ON' : 'オート射撃 OFF', '', 0.8); }
-    if (e.code === 'KeyE') openField();
-    if (e.code === 'KeyQ') useSkill();
+    if (e.code === KB.auto && mode === 'play') { input.auto = !input.auto; UI.banner(input.auto ? 'オート射撃 ON' : 'オート射撃 OFF', '', 0.8); }
+    if (e.code === KB.shaker) openField();
+    if (e.code === KB.skill) useSkill();
     if (e.code === 'KeyM') { const m = Audio.toggle(); if (mode === 'play') UI.banner(m ? '消音' : '音あり', '', 0.7); }
   });
   window.addEventListener('keyup', e => { input.keys[e.code] = false; });
@@ -1548,6 +1556,7 @@ const Game = (() => {
     give: id => giveRelic(RELIC_BY_ID[id]),
     hz: () => ({ barrels: room.pillars.filter(o => o.barrel).length, ice: (room.haz || []).filter(h => h.k === 'ice').length, coil: (room.haz || []).filter(h => h.k === 'coil').length, pillars: room.pillars.length }),
     barrel: () => { const o = room.pillars.find(q => q.barrel); if (!o) return null; const n0 = room.pillars.length; pb.push({ x: o.x, y: o.y + o.r + 8, vx: 0, vy: -400, r: 5, dmg: 999, life: 1, pierce: 0, bounce: 0, homing: 0, hit: [], gen: 0, frac: 0 }); return { n0 }; },
+    night: m => { nightMod = m; },
     room: (fl, type) => { floor = fl; bg = Draw.makeBg(W, H, FLOORS[floor], WALL); enterRoom(type || 'combat'); },
     forceBoss: (fl, k) => { floor = fl; floorBoss = k; bg = Draw.makeBg(W, H, FLOORS[floor], WALL); mode = 'play'; enterRoom('boss'); },
     spawnMix: list => { for (const t of list) queueSpawn(t); room.state = 'fight'; room.waves = [[]]; room.wave = 0; },

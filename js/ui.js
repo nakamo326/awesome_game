@@ -1,8 +1,9 @@
 // ---------- persistent records ----------
 const Save = (() => {
   const KEY = 'neonShaker.v1';
-  let data = { found: [], reacts: [], best: 0, clears: 0, runs: 0, kills: 0, clearsBy: {} };
+  let data = { found: [], reacts: [], best: 0, clears: 0, runs: 0, kills: 0, clearsBy: {}, settings: {} };
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) data = Object.assign(data, s); } catch (e) { /* storage unavailable */ }
+  data.settings = Object.assign({ bgm: 0.6, sfx: 0.8, shake: 1, nums: true, auto: false }, data.settings);
   return { data, write() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* ignore */ } } };
 })();
 
@@ -129,6 +130,47 @@ const UI = (() => {
     return `<div class="statList"><div><span>到達</span>　<b>B${floor + 1}F${loop ? ` +${loop}` : ''}</b></div><div><span>撃破数</span>　<b>${p.kills}</b></div><div><span>プレイ時間</span>　<b>${m}分${s}秒</b></div><div><span>作ったカクテル</span>　<b>${p.mixes.length}杯</b></div><div><span>化学反応</span>　<b>${Object.values(p.reacts).reduce((a, b) => a + b, 0)}回</b></div><div><span>難易度</span>　<b>${esc(Game.diff.name)}</b></div></div>${buildView(p)}`;
   }
 
+  // ---------- gamepad menu navigation ----------
+  function topButtons() {
+    const id = ['book', 'how', 'modal', 'bar', 'title'].find(i => !$(i).classList.contains('hide'));
+    if (!id) return [];
+    return [...$(id).querySelectorAll('button:not([disabled]), input')].filter(b => b.offsetParent !== null);
+  }
+  function padFocus(d) {
+    const list = topButtons(); if (!list.length) return;
+    const i = list.indexOf(document.activeElement);
+    const n = list[i < 0 ? 0 : (i + d + list.length) % list.length];
+    document.querySelectorAll('.padf').forEach(x => x.classList.remove('padf'));
+    n.focus(); n.classList.add('padf'); n.scrollIntoView({ block: 'nearest' });
+  }
+  function padPress() {
+    const a = document.activeElement, list = topButtons();
+    if (!list.includes(a)) { padFocus(1); return; }
+    if (a.type === 'checkbox') { a.checked = !a.checked; a.dispatchEvent(new Event('input')); return; }
+    if (a.tagName === 'BUTTON') a.click();
+  }
+  function padBack() {
+    for (const id of ['book', 'how']) if (!$(id).classList.contains('hide')) { $(id).querySelector('.back').click(); return; }
+  }
+
+  // ---------- settings ----------
+  function settings(back) {
+    const st = Save.data.settings;
+    const row = (id, label, v) => `<label class="set"><span>${label}</span><input type="range" id="${id}" min="0" max="100" step="5" value="${Math.round(v * 100)}"><b id="${id}V">${Math.round(v * 100)}%</b></label>`;
+    const chk = (id, label, v) => `<label class="set"><span>${label}</span><input type="checkbox" id="${id}" ${v ? 'checked' : ''}></label>`;
+    modal({ title: '設定', note: '変更はすぐに反映され、このブラウザに保存される。',
+      body: row('sBgm', 'BGM', st.bgm) + row('sSfx', '効果音', st.sfx) + row('sShake', '画面の揺れ', st.shake) + chk('sNums', 'ダメージ数字を表示', st.nums) + chk('sAuto', 'オート射撃を最初からON', st.auto) +
+        `<p class="note">ゲームパッド：左スティック 移動／右スティック 照準と射撃／A・LB ダッシュ／X シェイカー／Start 一時停止。メニューは十字キーで選んで A で決定。</p>`,
+      buttons: [{ label: 'もどる', cls: 'go', fn: back }] });
+    const upd = () => {
+      st.bgm = $('sBgm').value / 100; st.sfx = $('sSfx').value / 100; st.shake = $('sShake').value / 100; st.nums = $('sNums').checked; st.auto = $('sAuto').checked;
+      ['sBgm', 'sSfx', 'sShake'].forEach(id => $(id + 'V').textContent = $(id).value + '%');
+      Audio.setVol(st.bgm, st.sfx); Save.write();
+    };
+    ['sBgm', 'sSfx', 'sShake', 'sNums', 'sAuto'].forEach(id => $(id).oninput = upd);
+    $('sSfx').onchange = () => Audio.S.coin();
+  }
+
   // ---------- title / book ----------
   function showTitle() {
     ['how', 'book', 'bar', 'modal'].forEach(id => $(id).classList.add('hide'));
@@ -249,7 +291,8 @@ const UI = (() => {
   $('bBook2').onclick = () => showBook('bar');
   $('bBook').onclick = () => showBook('title');
   $('bHow').onclick = () => $('how').classList.remove('hide');
+  $('bSet').onclick = () => { $('title').classList.add('hide'); settings(() => { close(); showTitle(); }); };
   document.querySelectorAll('.back').forEach(b => b.onclick = () => { b.closest('.ov').classList.add('hide'); });
 
-  return { blocking, hud, hudTick, relics, bossBar, banner, fade, flashHurt, modal, close, relicChoice, shop, buildView, runSummary, showTitle, showBook, openBar };
+  return { padFocus, padPress, padBack, settings, blocking, hud, hudTick, relics, bossBar, banner, fade, flashHurt, modal, close, relicChoice, shop, buildView, runSummary, showTitle, showBook, openBar };
 })();

@@ -2,6 +2,7 @@
 {
   const $ = id => document.getElementById(id);
   UI.showTitle();
+  Audio.setVol(Save.data.settings.bgm, Save.data.settings.sfx);
   $('bStart').onclick = () => {
     Audio.init(); Audio.S.click();
     $('title').classList.add('hide');

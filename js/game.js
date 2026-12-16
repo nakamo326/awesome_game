@@ -54,6 +54,7 @@ const Game = (() => {
   }
   function ring(x, y, r, color, life = 0.35) { parts.push({ ring: true, x, y, r0: 4, r, color, t: life, max: life }); }
   function num(x, y, v, color = '#fff', size = 16) {
+    if (!Save.data.settings.nums && typeof v === 'number') return;
     if (texts.length > 90) texts.shift();
     texts.push({ x: x + rand(-6, 6), y, vy: -60, t: 0.75, str: typeof v === 'number' ? String(Math.round(v)) : v, color, size });
   }
@@ -697,6 +698,7 @@ const Game = (() => {
     if (d) diff = DIFFS[d];
     p = newPlayer(); floor = 0; loop = 0; roomIdx = 0; shopVisited = false; runTime = 0; time = 0;
     p.ess.fire = 1; p.ess.ice = 1; p.ess.volt = 1;
+    input.auto = !!Save.data.settings.auto;
     Save.data.runs++; Save.write();
     UI.relics(p);
     UI.openBar('intro', startFloor);
@@ -748,7 +750,7 @@ const Game = (() => {
     if (mode !== 'play') return;
     mode = 'modal';
     UI.modal({ title: '一時停止', body: UI.buildView(p), wide: true,
-      buttons: [{ label: '再開', cls: 'go', fn: () => { UI.close(); mode = 'play'; } }, { label: 'あきらめてタイトルへ', fn: () => { UI.close(); toTitle(); } }] });
+      buttons: [{ label: '再開', cls: 'go', fn: () => { UI.close(); mode = 'play'; } }, { label: '設定', fn: () => UI.settings(() => { mode = 'play'; pause(); }) }, { label: 'あきらめてタイトルへ', fn: () => { UI.close(); toTitle(); } }] });
   }
 
   // ---------- update ----------
@@ -758,9 +760,12 @@ const Game = (() => {
     // player movement
     let mx = 0, my = 0; const k = input.keys;
     if (k.KeyW || k.ArrowUp) my -= 1; if (k.KeyS || k.ArrowDown) my += 1; if (k.KeyA || k.ArrowLeft) mx -= 1; if (k.KeyD || k.ArrowRight) mx += 1;
-    const ml = Math.hypot(mx, my); if (ml) { mx /= ml; my /= ml; }
-    p.moving = ml > 0;
+    if (pad.on) { mx += pad.lx; my += pad.ly; }
+    const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; }
+    p.moving = ml > 0.1;
+    if (pad.on && pad.aimOn) { input.mx = p.x + Math.cos(pad.aim) * 120; input.my = p.y + Math.sin(pad.aim) * 120; }
     p.aim = Math.atan2(input.my - p.y, input.mx - p.x);
+    if (p.hp <= Math.max(1, Math.floor(p.s.maxHp / 4))) { p.beatT = (p.beatT || 0) - dt; if (p.beatT <= 0) { p.beatT = 0.95; Audio.S.beat(); } }
     if (p.inv > 0) p.inv -= dt;
     if (p.dashCdT > 0) p.dashCdT -= dt;
     if (p.dashT > 0) {
@@ -771,8 +776,8 @@ const Game = (() => {
       if (p.dashT <= 0 && R('mint')) { for (let i = 0; i < 12 * R('mint'); i++) { const a = i * 6.283 / (12 * R('mint')); pb.push({ x: p.x, y: p.y, vx: Math.cos(a) * 420, vy: Math.sin(a) * 420, r: 5, dmg: st.dmg() * 0.8, life: 0.5, pierce: 1, bounce: 0, homing: 0, hit: [], gen: 1, frac: 0, kind: 'mint' }); } Audio.S.freeze(); }
     } else {
       p.x += mx * p.s.speed * dt; p.y += my * p.s.speed * dt;
-      if ((input.right || k.Space) && p.dashCdT <= 0) {
-        const d = ml ? [mx, my] : [Math.cos(p.aim), Math.sin(p.aim)];
+      if ((input.right || k.Space || pad.dash) && p.dashCdT <= 0) {
+        const d = ml > 0.2 ? [mx / ml, my / ml] : [Math.cos(p.aim), Math.sin(p.aim)];
         p.dashDir = d; p.dashT = 0.16; p.dashCdT = st.dashCd(); p.inv = Math.max(p.inv, p.s.dashInv); p.dashHit.clear(); Audio.S.dash();
       }
     }
@@ -781,7 +786,7 @@ const Game = (() => {
     for (const a of p.afterimg) a.t -= dt; p.afterimg = p.afterimg.filter(a => a.t > 0);
     // shooting
     p.fireT -= dt;
-    const firing = (input.down || input.auto) && room.state !== 'special';
+    const firing = (input.down || input.auto || pad.fire) && room.state !== 'special';
     if (firing && p.fireT <= 0) { fire(); p.fireT = 1 / st.rate(); }
     // recipe timers
     if (R('storm')) { p.stormT -= dt; if (p.stormT <= 0) { p.stormT = 0.7 / R('storm'); const live = enemies.filter(e => !e.dead); if (live.length) { const e = pick(live); bolt(e.x + rand(-30, 30), WALL, e.x, e.y, '#ffe14a'); bolt(e.x + rand(-30, 30), WALL, e.x, e.y, '#fff7b0'); damage(e, (25 + 4 * p.el.volt) * st.pow(), false, '#ffe14a'); burst(e.x, e.y, '#ffe14a', 10, 200, 0.3); Audio.S.zap(); } } }
@@ -927,7 +932,7 @@ const Game = (() => {
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (!bg || mode === 'title' || !p || !room) { drawTitleBg(); ctx.restore(); return; }
-    if (shake > 0) ctx.translate(rand(-shake, shake) * 0.6, rand(-shake, shake) * 0.6);
+    const sk = shake * Save.data.settings.shake; if (sk > 0) ctx.translate(rand(-sk, sk) * 0.6, rand(-sk, sk) * 0.6);
     ctx.drawImage(bg, 0, 0);
 
     // doors
@@ -1025,6 +1030,11 @@ const Game = (() => {
     }
     // dash cooldown ring
     if (p.dashCdT > 0) { ctx.strokeStyle = '#38f0ff88'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 20, -Math.PI / 2, -Math.PI / 2 + 6.283 * (1 - p.dashCdT / st.dashCd())); ctx.stroke(); }
+    if (p.hp > 0 && p.hp <= Math.max(1, Math.floor(p.s.maxHp / 4)) && mode === 'play') {
+      const a = 0.35 + Math.sin(time * 6.6) * 0.15;
+      const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.62);
+      vg.addColorStop(0, '#ff000000'); vg.addColorStop(1, `rgba(255,20,60,${a})`); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    }
     // crosshair
     const cx = input.mx, cy = input.my;
     ctx.strokeStyle = input.auto ? '#ffc83d' : '#38f0ff'; ctx.lineWidth = 2;
@@ -1070,6 +1080,7 @@ const Game = (() => {
   let lastT = performance.now();
   function frame(now) {
     let dt = Math.min(1 / 30, (now - lastT) / 1000); lastT = now;
+    pollPad();
     if (mode === 'title') time += dt;
     if (mode === 'play' && !transition && !UI.blocking()) {
       if (hitstop > 0) hitstop -= dt; else update(dt);
@@ -1079,6 +1090,38 @@ const Game = (() => {
     render();
     requestAnimationFrame(frame);
   }
+
+  // ---------- gamepad ----------
+  const pad = { on: false, lx: 0, ly: 0, aim: 0, aimOn: false, fire: false, dash: false, prev: [] };
+  function pollPad() {
+    const gps = navigator.getGamepads ? navigator.getGamepads() : [];
+    let gp = null; for (const g of gps) if (g && g.connected) { gp = g; break; }
+    if (!gp) { pad.on = false; pad.fire = pad.dash = false; return; }
+    pad.on = true;
+    const dz = v => Math.abs(v) < 0.22 ? 0 : v;
+    const B = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5));
+    const edge = i => B(i) && !pad.prev[i];
+    pad.lx = dz(gp.axes[0] || 0); pad.ly = dz(gp.axes[1] || 0);
+    const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0, rm = Math.hypot(rx, ry);
+    pad.aimOn = rm > 0.35; if (pad.aimOn) pad.aim = Math.atan2(ry, rx);
+    pad.fire = rm > 0.5 || B(7) || B(5);
+    pad.dash = B(0) || B(4) || B(6);
+    const blocking = UI.blocking();
+    if (blocking) {
+      pad.fire = pad.dash = false;
+      const dir = (edge(12) || edge(14)) ? -1 : (edge(13) || edge(15)) ? 1 : 0;
+      const sy = gp.axes[1] || 0; if (!pad.stickHeld && Math.abs(sy) > 0.6) { pad.stickHeld = true; UI.padFocus(sy > 0 ? 1 : -1); } else if (Math.abs(sy) < 0.3) pad.stickHeld = false;
+      if (dir) UI.padFocus(dir);
+      if (edge(0)) UI.padPress();
+      if (edge(1)) UI.padBack();
+    } else if (mode === 'play') {
+      if (edge(9)) pause();
+      if (edge(2)) openField();
+      if (edge(3)) { input.auto = !input.auto; UI.banner(input.auto ? 'オート射撃 ON' : 'オート射撃 OFF', '', 0.8); }
+    }
+    pad.prev = gp.buttons.map(b => b.pressed || b.value > 0.5);
+  }
+  function openField() { if (mode === 'play' && !transition && room && room.state === 'clear' && !UI.blocking()) { input.down = false; UI.openBar(null, () => { mode = 'play'; }, false, true); } }
 
   // ---------- input ----------
   function toCanvas(e) { const r = cv.getBoundingClientRect(); input.mx = (e.clientX - r.left) / r.width * W; input.my = (e.clientY - r.top) / r.height * H; }
@@ -1091,7 +1134,7 @@ const Game = (() => {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && mode === 'play') e.preventDefault();
     if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); }
     if (e.code === 'KeyF' && mode === 'play') { input.auto = !input.auto; UI.banner(input.auto ? 'オート射撃 ON' : 'オート射撃 OFF', '', 0.8); }
-    if (e.code === 'KeyE' && mode === 'play' && !transition && room && room.state === 'clear' && !UI.blocking()) { input.down = false; UI.openBar(null, () => { mode = 'play'; }, false, true); }
+    if (e.code === 'KeyE') openField();
     if (e.code === 'KeyM') { const m = Audio.toggle(); if (mode === 'play') UI.banner(m ? '消音' : '音あり', '', 0.7); }
   });
   window.addEventListener('keyup', e => { input.keys[e.code] = false; });

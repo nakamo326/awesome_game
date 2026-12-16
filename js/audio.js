@@ -9,8 +9,8 @@ const Audio = (() => {
     try {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       master = ctx.createGain(); master.gain.value = muted ? 0 : 0.55; master.connect(ctx.destination);
-      sfxBus = ctx.createGain(); sfxBus.gain.value = 0.7; sfxBus.connect(master);
-      musBus = ctx.createGain(); musBus.gain.value = 0.22;
+      sfxBus = ctx.createGain(); sfxBus.gain.value = 0.85 * vs; sfxBus.connect(master);
+      musBus = ctx.createGain(); musBus.gain.value = 0.36 * vb;
       const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
       musBus.connect(lp); lp.connect(master);
     } catch (e) { ctx = null; }
@@ -47,6 +47,8 @@ const Audio = (() => {
     s.connect(f); f.connect(g); g.connect(sfxBus); s.start(t); s.stop(t + dur + 0.02);
   }
 
+  let vb = 0.6, vs = 0.8;
+  function setVol(b, s) { vb = b; vs = s; if (musBus) musBus.gain.value = 0.36 * vb; if (sfxBus) sfxBus.gain.value = 0.85 * vs; }
   const S = {
     shoot() { if (throttle('shoot', 55)) return; tone(880 + Math.random() * 120, 0.06, 'square', 0.05, 0.5); },
     hit() { if (throttle('hit', 35)) return; tone(300 + Math.random() * 80, 0.05, 'triangle', 0.12, 0.6); },
@@ -71,6 +73,7 @@ const Audio = (() => {
     deny() { tone(150, 0.15, 'square', 0.1); },
     click() { tone(700, 0.04, 'square', 0.05); },
     die() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.35, 'triangle', 0.15, 0.9, sfxBus, i * 0.18)); },
+    beat() { tone(60, 0.12, 'sine', 0.35, 0.7); tone(55, 0.14, 'sine', 0.3, 0.7, sfxBus, 0.16); },
     win() { [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => tone(f, 0.3, 'square', 0.08, 1, sfxBus, i * 0.12)); },
   };
 
@@ -114,5 +117,5 @@ const Audio = (() => {
     if (!muted && ctx) nextTime = ctx.currentTime + 0.05;
     return muted;
   }
-  return { init, S, music, toggle, get muted() { return muted; } };
+  return { init, S, music, toggle, setVol, get muted() { return muted; } };
 })();

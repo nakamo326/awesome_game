@@ -22,17 +22,17 @@ const Game = (() => {
       s: { dmg: 10, dmgMul: 1, rate: 3.4, rateMul: 1, shotSpeed: 520, range: 0.72, size: 5, count: 1, spread: 0.17, pierce: 0, bounce: 0, homing: 0,
         crit: 0.05, critMul: 2, speed: 235, maxHp: diff.startHp, magnet: 70, dashCd: 0.9, dashInv: 0.26, coinMul: 1, coinBonus: 0, backShot: 0, split: 0, explode: 0,
         orbitals: 0, ringEvery: 0, lifeKills: 0, inacc: 0, elemPow: 1, invMul: 1, clearOnHit: 0, fractal: 0, greed: 0, reactMul: 1, reactCd: 1, syrup: 0,
-        skMul: 1, skKeep: 0, skTip: 0, block: 0, rush: 0, blood: 0, mixHeal: 0, chainPlus: 0, tipMul: 1, philo: 0, dashErase: 0, revive: 0, curse: 1 },
+        skMul: 1, skKeep: 0, skTip: 0, block: 0, rush: 0, blood: 0, mixHeal: 0, chainPlus: 0, tipMul: 1, philo: 0, dashErase: 0, revive: 0, curse: 1, skInv: 0, boomMul: 1, lastStand: 0 },
       el: { fire: 0, ice: 0, volt: 0, venom: 0, void: 0 },
       ess: { fire: 0, ice: 0, volt: 0, venom: 0, void: 0 },
-      rec: {}, mixes: [], relics: [], coins: 0, reacts: {},
+      rec: {}, mixes: [], relics: [], sets: [], coins: 0, reacts: {},
       fireT: 0, shotN: 0, dashT: 0, dashCdT: 0, dashDir: [0, 0], dashHit: new Set(), inv: 0,
       kills: 0, bosses: 0, elites: 0, hits: 0, route: [], sk: 0, buffT: 0, skBossT: 0, rerolls: 0, look: CHARS[0].look, lifeCount: 0, saves: 0, trailT: 0, stormT: 0, novaT: 0, afterimg: [],
     };
   }
   const R = id => (p.rec[id] || 0);
   const st = {
-    dmg: () => (R('sunrise') && room && room.t < 4 && room.state !== 'clear' ? 1 + 0.7 * R('sunrise') : 1) * p.s.dmg * p.s.dmgMul * (1 + 0.08 * p.el.fire) * Math.pow(1.35, R('eclipse')) * (1 + 0.12 * p.s.blood * Math.max(0, p.s.maxHp - p.hp)) * (p.s.greed ? 1 + 0.01 * Math.floor(p.coins / 10) : 1),
+    dmg: () => (R('sunrise') && room && room.t < 4 && room.state !== 'clear' ? 1 + 0.7 * R('sunrise') : 1) * p.s.dmg * p.s.dmgMul * (1 + 0.08 * p.el.fire) * Math.pow(1.35, R('eclipse')) * (1 + 0.12 * p.s.blood * Math.max(0, p.s.maxHp - p.hp)) * (p.s.greed ? 1 + 0.01 * Math.floor(p.coins / 10) : 1) * (p.s.lastStand && p.hp <= 1 ? 1 + p.s.lastStand : 1),
     rate: () => (p.buffT > 0 ? 1.8 : 1) * p.s.rate * p.s.rateMul * (1 + 0.08 * p.el.volt) * (p.s.rush && room && room.t < 8 && (room.state === 'fight' || room.state === 'bossfight') ? 1 + 0.6 * p.s.rush : 1),
     count: () => p.s.count + Math.floor(p.el.void / 2),
     homing: () => p.s.homing + p.el.void * 0.9,
@@ -299,6 +299,16 @@ const Game = (() => {
     p.relics.push(rel.id); rel.apply(p); p.hp = Math.min(p.hp, p.s.maxHp);
     Audio.S.relic(); UI.relics(p);
     num(p.x, p.y - 30, rel.name, RARITY[rel.r].color, 18);
+    checkSets(true);
+  }
+  function checkSets(show) {
+    p.sets = p.sets || [];
+    for (const s of SETS) {
+      if (p.sets.includes(s.id) || !s.need.every(id => p.relics.includes(id))) continue;
+      p.sets.push(s.id); s.apply(p); p.hp = Math.min(p.hp, p.s.maxHp);
+      const ss = Save.data.stats.sets = Save.data.stats.sets || {}; ss[s.id] = (ss[s.id] || 0) + 1; Save.write();
+      if (show) { UI.toast(`セット完成！「${s.name}」`, s.desc); later(500, () => { Audio.S.relic(); ring(p.x, p.y, 90, '#ffc83d', 0.5); burst(p.x, p.y, '#ffc83d', 30, 260, 0.6, 3); }); }
+    }
   }
   function offerRelics(rarities, title, after) {
     const list = [];
@@ -486,6 +496,7 @@ const Game = (() => {
   }
   function explode(x, y, r, dmg, color, skip) {
     ring(x, y, r, color, 0.3); burst(x, y, color, 16, r * 3, 0.4, 3.5);
+    dmg *= p.s.boomMul || 1;
     for (const e of enemies) if (!e.dead && e !== skip && Math.hypot(e.x - x, e.y - y) < r + e.r) damage(e, dmg, false, color);
     addShake(3); Audio.S.boom();
   }
@@ -912,8 +923,10 @@ const Game = (() => {
     for (let i = 0; i < perk('regular'); i++) p.ess[pick(ESS_IDS)]++;
     p.coins += 10 * perk('jar'); p.rerolls = perk('reroll'); p.s.shopDisc = perk('discount');
     for (const id of p.startRelics || []) { const r = RELIC_BY_ID[id]; p.relics.push(id); r.apply(p); }
+    checkSets(false);
     if (dl) {
       for (const id of dl.relics) { const r = RELIC_BY_ID[id]; p.relics.push(id); r.apply(p); }
+      checkSets(false);
       const m = dl.mut;
       if (m === 'glass') { p.s.maxHp = 3; p.hp = 3; p.s.dmgMul *= 1.6; }
       if (m === 'rich') { p.coins += 80; p.s.shopDisc -= 5; }
@@ -1075,6 +1088,8 @@ const Game = (() => {
     const D = Save.data;
     if (D.found.length >= 1 || Object.keys(p.rec).length || p.mixes.length) Ach.give('mix1');
     if (D.found.length >= 5) Ach.give('rec5');
+    if (p.sets && p.sets.length) Ach.give('set1');
+    if (Object.keys(D.stats.sets || {}).length >= 6) Ach.give('set6');
     if (D.found.length >= RECIPES.length) Ach.give('recAll');
     if (D.reacts.length >= 1) Ach.give('react1');
     if (D.reacts.length >= REACTIONS.length) Ach.give('reactAll');
@@ -1518,7 +1533,7 @@ const Game = (() => {
   function useSkill() {
     if (mode !== 'play' || transition || UI.blocking() || !room) return;
     const S = SKILLS[charId]; if (p.sk < skNeed()) { Audio.S.deny(); return; }
-    p.sk = skNeed() * p.s.skKeep;
+    p.sk = skNeed() * p.s.skKeep; if (p.s.skInv) p.inv = Math.max(p.inv, p.s.skInv);
     if (p.s.skTip) { p.coins += 6 * p.s.skTip; if (p.hp < p.s.maxHp) { p.hp++; Audio.S.heal(); } } addShake(8); UI.banner(S.name, '', 0.9);
     const a = p.aim;
     if (charId === 'mina') {

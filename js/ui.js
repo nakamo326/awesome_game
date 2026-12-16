@@ -173,7 +173,17 @@ const UI = (() => {
 
   function relicCard(r, extra = '') {
     const c = RARITY[r.r].color;
-    return `<div class="ic" style="border-color:${c};color:${c}">${r.ic}</div><div class="nm">${esc(r.name)}</div><div class="rr" style="color:${c}">${RARITY[r.r].name}</div><div class="ds">${esc(r.desc)}</div>${extra}`;
+    return `<div class="ic" style="border-color:${c};color:${c}">${r.ic}</div><div class="nm">${esc(r.name)}</div><div class="rr" style="color:${c}">${RARITY[r.r].name}</div><div class="ds">${esc(r.desc)}</div>${setHint(r)}${extra}`;
+  }
+  function setHint(r) {
+    const p = Game.p; if (!p) return '';
+    return SETS.filter(s => s.need.includes(r.id) && !(p.sets || []).includes(s.id)).map(s => {
+      const have = s.need.filter(id => id !== r.id && p.relics.includes(id)).length, left = s.need.length - 1 - have;
+      const known = (Save.data.stats.sets || {})[s.id];
+      if (left === 0) return `<div class="setH done">◆ セット完成！「${esc(s.name)}」${esc(s.desc)}</div>`;
+      if (have > 0) return `<div class="setH">◇ 取るとセット「${esc(s.name)}」まであと${left}つ</div>`;
+      return known ? `<div class="setH dim">◇ セット「${esc(s.name)}」の一部</div>` : '';
+    }).join('');
   }
   function relicChoice(list, title, cb, reroll = null, left = 0) {
     modal({ title, note: 'カードをクリックして選ぶ。同じレリックは重ねがけできる。', body: `<div class="cards">${list.map((r, i) => `<button class="card" data-i="${i}" style="--c:${RARITY[r.r].color}88;border-color:${RARITY[r.r].color}66">${relicCard(r)}</button>`).join('')}</div>`,
@@ -212,8 +222,14 @@ const UI = (() => {
     const rel = Object.keys(counts).map(id => { const r = RELIC_BY_ID[id], c = RARITY[r.r].color; return `<span class="ricon" data-id="${id}" style="border-color:${c};color:${c};width:36px;height:36px;font-size:18px">${r.ic}</span>`; }).join('') || '<span class="note">まだない</span>';
     const el = ESS_IDS.map(k => `<div><span style="color:${ESS[k].color}">${ESS[k].name}（${ESS[k].full}）</span>　<b>Lv${p.el[k]}</b></div>`).join('');
     const rec = Object.entries(p.rec).map(([id, n]) => { const r = RECIPES.find(x => x.id === id); return `<div class="mixRow"><b>★${esc(r.name)}${n > 1 ? ' ×' + n : ''}</b>　${esc(r.desc)}</div>`; }).join('') || '<span class="note">名作レシピはまだない</span>';
-    return `<div class="sec">ステータス</div>${statsHTML(p)}<div class="sec">属性レベル</div><div class="statList">${el}</div><div class="sec">名作カクテル</div><div style="display:flex;flex-direction:column;gap:6px">${rec}</div><div class="sec">レリック（マウスで説明）</div><div class="relicList">${rel}</div>
-      <p class="note">WASD 移動 / マウス 照準 / 左クリック 射撃 / Space・右クリック ダッシュ / F オート射撃 / M 音</p>`;
+    return `<div class="sec">ステータス</div>${statsHTML(p)}<div class="sec">属性レベル</div><div class="statList">${el}</div><div class="sec">名作カクテル</div><div style="display:flex;flex-direction:column;gap:6px">${rec}</div><div class="sec">レリック（マウスで説明）</div><div class="relicList">${rel}</div>${setsHTML(p)}
+      <p class="note">${(() => { const K = { ...DEFAULT_KEYS, ...(Save.data.settings.keys || {}) }; return `${[K.up, K.left, K.down, K.right].map(keyName).join('')} 移動 / マウス 照準 / 左クリック 射撃 / ${keyName(K.dash)}・右クリック ダッシュ / ${keyName(K.skill)} 必殺技 / ${keyName(K.shaker)} シェイカー / ${keyName(K.auto)} オート射撃 / M 音`; })()}</p>`;
+  }
+  function setsHTML(p) {
+    const done = (p.sets || []).map(id => SET_BY_ID[id]);
+    const near = SETS.filter(s => !(p.sets || []).includes(s.id) && s.need.some(id => p.relics.includes(id)) && (Save.data.stats.sets || {})[s.id]);
+    if (!done.length && !near.length) return '';
+    return `<div class="sec">セット効果</div><div style="display:flex;flex-direction:column;gap:6px">${done.map(s => `<div class="mixRow"><b style="color:#ffc83d">◆${esc(s.name)}</b>　${esc(s.desc)}</div>`).join('')}${near.map(s => `<div class="mixRow" style="opacity:.6">◇${esc(s.name)}　${s.need.map(id => (p.relics.includes(id) ? '' : '□') + esc(RELIC_BY_ID[id].name)).join(' ＋ ')}</div>`).join('')}</div>`;
   }
   function runSummary(p, t, floor, loop) {
     const m = Math.floor(t / 60), s = Math.floor(t % 60);
@@ -317,14 +333,16 @@ const UI = (() => {
     $('records').innerHTML = `<b style="color:#ffc83d">チップ ${d.tips}</b>${d.heatMax ? `　<b style="color:#ff6a3d">ラストコール Lv${d.heatMax} 解放</b>` : ''}<br>` + (d.runs ? `${cb ? 'クリア：' + cb + '<br>' : ''}${d.best ? `最高到達 B${((d.best - 1) % 4) + 1}F${d.best > 4 ? ` +${Math.floor((d.best - 1) / 4)}` : ''}　/　` : ''}クリア ${d.clears}回　/　発見レシピ ${d.found.length}/${RECIPES.length}　/　挑戦 ${d.runs}回` : '最初の一杯をどうぞ。');
   }
   function compendium() {
-    const S = Save.data.stats, rs = S.rel || {}, ek = S.ek || {}, bk = S.bossKilled || [];
+    const S = Save.data.stats, rs = S.rel || {}, ek = S.ek || {}, bk = S.bossKilled || [], ss = S.sets || {};
     const nRel = RELICS.filter(r => rs[r.id]).length, nEn = Object.keys(ENEMIES).filter(k => ek[k]).length;
     const rel = RELICS.map(r => { const got = rs[r.id]; const c = RARITY[r.r].color; return `<div class="rel${got ? '' : ' un'}" style="border-color:${got ? c : '#ffffff22'}" title="${got ? esc(r.name + '：' + r.desc) : '？？？'}"><b style="color:${got ? c : '#555'}">${got ? r.ic : '?'}</b><span>${got ? esc(r.name) : '？？？'}</span>${got ? `<small>${esc(r.desc)}</small>` : `<small>${esc(RARITY[r.r].name)}</small>`}</div>`; }).join('');
     const en = Object.entries(ENEMIES).map(([k, d]) => { const n = ek[k] || 0; return `<div class="rec${n ? '' : ' un'}"><div class="nm" style="color:${n ? d.color : ''}">${n ? esc(d.name) : '？？？'}</div><div class="ds">${n ? esc(ENEMY_DESC[k] || '') : 'まだ倒していない'}</div><div class="ds" style="color:#a79fc4">撃破 ${n}</div></div>`; }).join('');
     const bs = Object.entries(BOSSES).map(([k, d]) => { const got = bk.includes(k); return `<div class="rec${got ? '' : ' un'}"><div class="nm" style="color:${got ? d.color : ''}">${got ? esc(d.name) : '？？？'}</div><div class="ds">${got ? esc(BOSS_DESC[k] || '') : 'まだ倒していない'}</div></div>`; }).join('');
     return `<div class="sec" style="grid-column:1/-1">レリック（${nRel} / ${RELICS.length} 入手）</div><div class="relGrid" style="grid-column:1/-1">${rel}</div>` +
       `<div class="sec" style="grid-column:1/-1">酒の精（${nEn} / ${Object.keys(ENEMIES).length}）</div>${en}` +
-      `<div class="sec" style="grid-column:1/-1">ボス（${bk.length} / ${Object.keys(BOSSES).length}）</div>${bs}`;
+      `<div class="sec" style="grid-column:1/-1">ボス（${bk.length} / ${Object.keys(BOSSES).length}）</div>${bs}` +
+      `<div class="sec" style="grid-column:1/-1">レリックのセット（${SETS.filter(s => ss[s.id]).length} / ${SETS.length} 完成）</div>` +
+      SETS.map(s => { const got = ss[s.id]; return `<div class="rec${got ? '' : ' un'}"><div class="nm" style="color:${got ? '#ffc83d' : ''}">${got ? '◆ ' + esc(s.name) : '？？？'}</div><div class="ds">${got ? esc(s.need.map(id => RELIC_BY_ID[id].name).join(' ＋ ')) + '<br>' + esc(s.desc) : 'ヒント：「' + esc(RELIC_BY_ID[s.need[0]].name) + '」と相性のいいレリックがある'}</div></div>`; }).join('');
   }
   let bookBack = null;
   function showBook(back) {

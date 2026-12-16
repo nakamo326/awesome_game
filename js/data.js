@@ -135,6 +135,23 @@ const AFFIXES = {
 
 const RELIC_BY_ID = Object.fromEntries(RELICS.map(r => [r.id, r]));
 
+// relic sets: owning every piece adds a one-time bonus
+const SETS = [
+  { id: 'tequila', name: 'テキーラ・ショット', need: ['lime', 'salt'], desc: '会心率+10%、会心ダメージ+50%', apply: p => { p.s.crit += 0.1; p.s.critMul += 0.5; } },
+  { id: 'flight', name: '飲みくらべセット', need: ['twin', 'triple'], desc: 'ダメージ+25%（トリプルの弱点を打ち消す）', apply: p => { p.s.dmgMul *= 1.25; } },
+  { id: 'lab', name: '秘密の実験室', need: ['tube', 'glove'], desc: '化学反応のダメージ+40%', apply: p => { p.s.reactMul *= 1.4; } },
+  { id: 'alchemy', name: '錬金術の棚', need: ['bitters', 'syrup'], desc: '属性の効果+30%', apply: p => { p.s.elemPow *= 1.3; } },
+  { id: 'cash', name: '現金払い', need: ['magnet', 'goldc'], desc: 'コイン+2枚ずつ、ダメージ+10%', apply: p => { p.s.coinBonus += 2; p.s.dmgMul *= 1.1; } },
+  { id: 'runner', name: '出前の達人', need: ['sneaker', 'muddler'], desc: '移動+10%、ダッシュの再使用-20%', apply: p => { p.s.speed *= 1.1; p.s.dashCd *= 0.8; } },
+  { id: 'punch', name: 'フルーツポンチ', need: ['cherry', 'lemon'], desc: '小弾がさらに分かれる、追尾が強くなる', apply: p => { p.s.split += 1; p.s.homing += 1; } },
+  { id: 'rush', name: 'ハッピーアワー', need: ['metro', 'gatling'], desc: '連射+20%、弾のブレが減る', apply: p => { p.s.rateMul *= 1.2; p.s.inacc *= 0.5; } },
+  { id: 'guard', name: '割れないグラス', need: ['glass', 'ghostice', 'umbrella'], desc: '最大ハート+1、被弾を無効にする確率+15%', apply: p => { p.s.maxHp += 1; p.hp += 1; p.s.block = 1 - (1 - p.s.block) * 0.85; } },
+  { id: 'show', name: 'ワンマンショー', need: ['belt', 'encore', 'tipstar'], desc: '技ゲージの必要数-15%、技を使うと3秒無敵', apply: p => { p.s.skMul *= 0.85; p.s.skInv = (p.s.skInv || 0) + 3; } },
+  { id: 'boom', name: '乾杯の爆音', need: ['jug', 'cork'], desc: '爆発のダメージ+50%', apply: p => { p.s.boomMul = (p.s.boomMul || 1) * 1.5; } },
+  { id: 'blood', name: 'ブラッディ・ブランチ', need: ['tomato', 'mary'], desc: 'ハートが1のとき、ダメージ+40%', apply: p => { p.s.lastStand = (p.s.lastStand || 0) + 0.4; } },
+];
+const SET_BY_ID = Object.fromEntries(SETS.map(s => [s.id, s]));
+
 // Enemy archetypes. cost is used for wave budgeting.
 const ENEMIES = {
   slime:   { name: 'スライム', hp: 24, r: 13, speed: 72, cost: 1, color: '#7cf07a', ai: 'chase' },
@@ -437,6 +454,8 @@ const PERKS = [
 const ACHS = [
   { id: 'mix1', name: '最初の一杯', desc: 'カクテルを1杯作る', tips: 5 },
   { id: 'rec5', name: '舌の肥えた客', desc: '名作レシピを5種類見つける', tips: 20 },
+  { id: 'set1', name: '組み合わせの妙', desc: 'レリックのセットを完成させる', tips: 15 },
+  { id: 'set6', name: 'コレクター', desc: 'レリックのセットを6種類完成させる', tips: 50 },
   { id: 'recAll', name: 'レシピ帳の主', desc: '名作レシピをすべて見つける', tips: 80 },
   { id: 'react1', name: '化学の目覚め', desc: '化学反応を起こす', tips: 5 },
   { id: 'reactAll', name: 'マッドサイエンティスト', desc: '化学反応をすべて見つける', tips: 40 },

@@ -174,3 +174,6 @@ label.set input[type=checkbox]{width:24px;height:24px;accent-color:#ff3d9a}
 .evt{font-size:16px;margin:.4em 0 1em}
 #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .25s;z-index:8}
 #fade.on{opacity:1}
+.setH{margin-top:6px;font-size:13px;color:#ffc83d;border-top:1px dashed #ffc83d44;padding-top:5px}
+.setH.done{font-weight:700;text-shadow:0 0 8px #ffc83d88}
+.setH.dim{color:#bba;opacity:.75}

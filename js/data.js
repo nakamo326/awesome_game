@@ -448,6 +448,9 @@ const CHARS = [
   { id: 'noir', name: 'ノワール', role: 'マスター', desc: '店主の黒猫が自ら出陣。マスターの蝶ネクタイを持ち、5色の雫を1つずつ。ただしハート4つ。', cost: -1, cond: 'オン・ザ・ロック以上で一度クリアすると解放',
     look: { cape: '#0a0a10', band: '#ff3d9a', hat: '#0a0a10', cat: true }, ess: { fire: 1, ice: 1, volt: 1, venom: 1, void: 1 },
     apply: p => { p.s.maxHp = Math.max(2, p.s.maxHp - 2); p.hp = p.s.maxHp; p.startRelics = ['tie']; } },
+  { id: 'ren', name: 'レン', role: 'フレア使い', desc: 'ボトルを投げ回す曲芸師。弾が2発で、壁で1回跳ねる。1発は軽い。炎・毒・虚の雫を1つずつ持って始まる。', cost: -1, cond: 'ボスラッシュを制覇すると解放',
+    look: { cape: '#1d3a6e', band: '#ffd23f', hat: '#102040' }, ess: { venom: 1, void: 1, fire: 1 },
+    apply: p => { p.s.dmg = 6.5; p.s.count = 2; p.s.bounce = 1; p.s.spread = 0.22; } },
 ];
 const CHAR_BY_ID = Object.fromEntries(CHARS.map(c => [c.id, c]));
 
@@ -490,6 +493,7 @@ const ACHS = [
   { id: 'soda', name: '駆け抜けた夜', desc: 'ソーダでクリア', tips: 30 },
   { id: 'luna', name: '虚ろな月', desc: 'ルナでクリア', tips: 30 },
   { id: 'noir', name: '店主の意地', desc: 'ノワールでクリア', tips: 30 },
+  { id: 'ren', name: '拍手喝采', desc: 'レンでクリア', tips: 30 },
   { id: 'heat4', name: '閉店間際', desc: 'ラストコールLv4以上でクリア', tips: 60 },
   { id: 'heat8', name: '最後の客', desc: 'ラストコールLv8でクリア', tips: 150 },
   { id: 'daily', name: '本日のおすすめ', desc: '本日のスペシャルをクリア', tips: 40 },
@@ -535,7 +539,7 @@ function todayKey() { const d = new Date(); return `${d.getFullYear()}-${String(
 function dailySpec(key = todayKey()) {
   let h = 2166136261; for (const c of key) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
   const r = seededRng(h); const pk = a => a[Math.floor(r() * a.length)];
-  const char = pk(CHARS).id;
+  const char = pk(CHARS.filter(c => c.id !== 'ren')).id; // keep daily seeds stable
   const pool = RELICS.filter(x => (x.r === 'common' || x.r === 'rare') && !x.lock);
   const relics = []; while (relics.length < 2) { const x = pk(pool).id; if (!relics.includes(x)) relics.push(x); }
   const mut = pk(Object.keys(MUTS));
@@ -548,6 +552,7 @@ const GLYPH = { fire: '▲', ice: '◆', volt: 'ϟ', venom: '●', void: '✦' }
 
 // ---------- bartender-specific bar lines ----------
 const CHAR_LINES = {
+  ren:  { intro: 'レン、ボトルは投げても割らない約束だよ。…今夜は特別に許す。', after: '客席がないのが惜しいね、レン。拍手はわたしがしておくよ。', ending: 'レン、最高のショーだった。次は店のカウンターでやっておくれ。' },
   mina: { intro: 'ミナ、今夜もよろしく。きみの“ふつう”がいちばん頼りになる。', after: 'ミナ、肩の力を抜いて。次も同じようにやればいい。', ending: 'ミナ、見習いは今夜で卒業だ。明日からはカウンターに立ってもらうよ。' },
   jin:  { intro: 'ジン、一発で決める気だね？ 外したら次はないよ。', after: '相変わらず重い一発だ。…手首は大丈夫かい、ジン？', ending: 'ジン、きみの一発で夜が明けた。…今夜の一杯は、わたしのおごりだ。' },
   soda: { intro: 'ソーダ、走り回るのはいいけど、グラスは割らないでね。', after: '速すぎて見えなかったよ、ソーダ。次の階も駆け抜けて。', ending: 'ソーダ、閉店時間より早く終わらせるとはね。記録更新だ。' },
@@ -579,5 +584,6 @@ const SKILLS = {
   jin:  { name: 'ジン・トニック', desc: '照準の方向に、すべてを貫く巨大な一撃。', need: 16 },
   soda: { name: '炭酸ラッシュ', desc: '5秒間、連射+80%・移動+30%・ダッシュ連発。', need: 20 },
   luna: { name: '月の引力', desc: '照準の位置に巨大なブラックホール。敵を吸い寄せて削る。', need: 18 },
+  ren:  { name: 'フレア・ショー', desc: '8秒間、レンの分身2人がまわりを回りながら一緒に撃つ。', need: 18 },
   noir: { name: '閉店時間', desc: '敵の弾をすべて消し、敵を3秒凍らせる。2秒無敵。', need: 24 },
 };

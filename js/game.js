@@ -177,7 +177,7 @@ const Game = (() => {
 
   function enterRoom(type) {
     if (p.route.length > ROOMS_PER_FLOOR) p.route = [];
-    p.decoys = [];
+    p.decoys = (p.decoys || []).filter(q => q.ren);
     p.route.push(type);
     enemies = []; pb = []; eb = []; pickups = []; areas = []; holes = []; bolts = []; spawns = []; warns = []; boss = null;
     room = { type, state: 'fight', waves: [], wave: 0, doors: [], pillars: makePillars(type), t: 0 };
@@ -1012,6 +1012,7 @@ const Game = (() => {
     const t = Math.round(runTime), first = !D.rush.best || t < D.rush.best;
     D.rush.clears++; if (first) D.rush.best = t;
     Ach.give('rush'); if (t < 360) Ach.give('rushFast');
+    if (!D.chars.ren) { D.chars.ren = true; setTimeout(() => UI.banner('レンが解放された！', 'バーテンダー選びで選べる'), 600); }
     recordRun(true); Save.write(); Audio.S.win();
     mode = 'modal';
     const tips = payTips(true);
@@ -1069,7 +1070,7 @@ const Game = (() => {
       recordRun(true);
       if (loop >= 1) Ach.give('loop1');
       if (runTime < 1200 && !loop) Ach.give('fast');
-      if (['jin', 'soda', 'luna', 'noir'].includes(charId)) Ach.give(charId);
+      if (['jin', 'soda', 'luna', 'noir', 'ren'].includes(charId)) Ach.give(charId);
       if (diff.id !== 'soft' && !Save.data.chars.noir) { Save.data.chars.noir = true; setTimeout(() => UI.banner('ノワールが解放された！', '常連カードから選べる'), 400); }
       Save.write();
       Audio.S.win();
@@ -1191,9 +1192,10 @@ const Game = (() => {
     if (p.decoys && p.decoys.length) {
       for (const q of p.decoys) {
         q.t -= dt; q.ft -= dt;
+        if (q.ren) { const a = time * 2.4 + q.off; q.x = clamp(p.x + Math.cos(a) * 70, WALL + 10, W - WALL - 10); q.y = clamp(p.y + Math.sin(a) * 70, WALL + 10, H - WALL - 10); }
         if (q.ft <= 0) {
           let tgt = null, nd = 420; for (const e of enemies) { if (e.dead || e.air) continue; const d = Math.hypot(e.x - q.x, e.y - q.y); if (d < nd) { nd = d; tgt = e; } }
-          if (tgt) { q.ft = 1 / (st.rate() * 0.7); const a = Math.atan2(tgt.y - q.y, tgt.x - q.x); pb.push({ x: q.x, y: q.y, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, r: 5, dmg: st.dmg() * 0.7 * R('mirage'), life: 0.8, pierce: 0, bounce: 0, homing: 0, hit: [], gen: 1, frac: 0, kind: 'wisp' }); } else q.ft = 0.1;
+          if (tgt) { q.ft = 1 / (st.rate() * (q.ren ? 0.9 : 0.7)); const a = Math.atan2(tgt.y - q.y, tgt.x - q.x); pb.push({ x: q.x, y: q.y, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, r: 5, dmg: st.dmg() * 0.7 * (q.m || R('mirage')), life: 0.8, pierce: 0, bounce: 0, homing: 0, hit: [], gen: 1, frac: 0, kind: 'wisp' }); } else q.ft = 0.1;
         }
       }
       p.decoys = p.decoys.filter(q => q.t > 0);
@@ -1638,6 +1640,10 @@ const Game = (() => {
     } else if (charId === 'luna') {
       const x = clamp(input.mx, WALL + 40, W - WALL - 40), y = clamp(input.my, WALL + 40, H - WALL - 40);
       holes.push({ x, y, t: 3.2, max: 3.2, r: 170, tick: 0, big: true }); Audio.S.zap();
+    } else if (charId === 'ren') {
+      p.decoys = (p.decoys || []).filter(q => !q.ren);
+      for (let i = 0; i < 2; i++) p.decoys.push({ x: p.x, y: p.y, t: 8, ft: i * 0.1, ren: true, off: i * Math.PI, m: 0.9 });
+      burst(p.x, p.y, '#ffd23f', 30, 260, 0.5); Audio.S.shake();
     } else if (charId === 'noir') {
       for (const b of eb) burst(b.x, b.y, '#ffc83d', 2, 80, 0.3); eb = [];
       for (const e of enemies) if (!e.dead && !e.boss) e.frozen = 3;

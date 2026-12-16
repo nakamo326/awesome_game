@@ -338,6 +338,17 @@ const UI = (() => {
     $('sSfx').onchange = () => Audio.S.coin();
   }
 
+  // small sprite of a bartender, drawn once per look and cached as an image
+  const sprCache = {};
+  function sprite(look) {
+    const key = JSON.stringify(look); if (sprCache[key]) return sprCache[key];
+    const c = document.createElement('canvas'); c.width = 80; c.height = 96; const x = c.getContext('2d');
+    x.scale(2, 2); try { Draw.player(x, { x: 20, y: 30, aim: 0.5, moving: false, look }, 0.3); } catch (e) { /* ignore */ }
+    return (sprCache[key] = c.toDataURL());
+  }
+  const lookFor = (c, oid) => { const d = Save.data, o = OUTFIT_BY_ID[oid === undefined ? d.outfit : oid]; return o && (oid !== undefined || (d.outfits || {})[o.id]) ? { ...c.look, ...o.look, cat: c.look.cat } : c.look; };
+  const sprImg = look => `<img class="spr" alt="" src="${sprite(look)}">`;
+
   // ---------- regulars' card (meta shop) ----------
   function card(back) {
     const d = Save.data;
@@ -356,7 +367,7 @@ const UI = (() => {
     const of = OUTFITS.map(o => {
       const own = !!ow[o.id], on = own && d.outfit === o.id, can = own || d.tips >= o.cost;
       const L = o.look, sw = [L.cape, L.hat, L.band].map(c => `<i style="display:inline-block;width:.9em;height:.9em;border-radius:50%;margin-right:.2em;vertical-align:-.1em;border:1px solid #fff4;background:${o.id === 'prism' && c === L.band ? 'linear-gradient(90deg,#f44,#fd4,#4f8,#4cf,#c4f)' : c}"></i>`).join('');
-      return `<button class="card${on ? ' wear' : ''}" data-o="${o.id}" ${can ? '' : 'aria-disabled="true"'} style="border-color:${L.band}66"><div class="nm">${sw}${esc(o.name)}</div><div class="ds">${esc(o.desc)}</div><div class="pr"${own ? ' style="color:#7dff6a"' : ''}>${on ? '着用中（押すとぬぐ）' : own ? '押すと着る' : `チップ ${o.cost}`}</div></button>`;
+      return `<button class="card${on ? ' wear' : ''}" data-o="${o.id}" ${can ? '' : 'aria-disabled="true"'} style="border-color:${L.band}66">${sprImg(lookFor(CHAR_BY_ID[d.lastChar] || CHARS[0], o.id))}<div class="nm">${sw}${esc(o.name)}</div><div class="ds">${esc(o.desc)}</div><div class="pr"${own ? ' style="color:#7dff6a"' : ''}>${on ? '着用中（押すとぬぐ）' : own ? '押すと着る' : `チップ ${o.cost}`}</div></button>`;
     }).join('');
     modal({ title: '常連カード', note: `所持チップ ${d.tips}　―　1周ごとに、進んだ距離・撃破・ボス・難易度に応じてチップがもらえる。`, wide: true,
       body: `<div class="sec">バーテンダー</div><div class="cards">${ch}</div><div class="sec">特典（ずっと続く）</div><div class="cards">${pk}</div><div class="sec">衣装（見た目だけ・どのバーテンダーでも着られる）</div><div class="cards">${of}</div>`,
@@ -381,7 +392,7 @@ const UI = (() => {
   function chooseChar(done, back) {
     const d = Save.data;
     modal({ title: 'バーテンダーを選ぶ', note: 'まだのバーテンダーは、タイトルの「常連カード」でチップを使って解放できる。', wide: true,
-      body: `<div class="cards">${CHARS.map(c => { const own = !!d.chars[c.id]; return `<button class="card" data-c="${c.id}" ${own ? '' : 'aria-disabled="true"'} style="border-color:${c.look.band}66;${own ? '' : 'opacity:.45'}"><div class="nm" style="color:${c.look.band}">${esc(c.name)}　<span class="rr">${esc(c.role)}</span></div><div class="ds">${esc(c.desc)}</div><div class="ds" style="color:#ffc83d">技：${esc(SKILLS[c.id].name)}　${esc(SKILLS[c.id].desc)}</div>${own ? '' : `<div class="pr">${c.cost < 0 ? esc(c.cond) : `チップ ${c.cost} で解放`}</div>`}</button>`; }).join('')}</div>`,
+      body: `<div class="cards">${CHARS.map(c => { const own = !!d.chars[c.id]; return `<button class="card" data-c="${c.id}" ${own ? '' : 'aria-disabled="true"'} style="border-color:${c.look.band}66;${own ? '' : 'opacity:.45'}">${sprImg(lookFor(c))}<div class="nm" style="color:${c.look.band}">${esc(c.name)}　<span class="rr">${esc(c.role)}</span></div><div class="ds">${esc(c.desc)}</div><div class="ds" style="color:#ffc83d">技：${esc(SKILLS[c.id].name)}　${esc(SKILLS[c.id].desc)}</div>${own ? '' : `<div class="pr">${c.cost < 0 ? esc(c.cond) : `チップ ${c.cost} で解放`}</div>`}</button>`; }).join('')}</div>`,
       buttons: [{ label: 'もどる', fn: back }] });
     $('mBody').querySelectorAll('[data-c]').forEach(el => el.onclick = () => { if (!d.chars[el.dataset.c]) { Audio.S.deny(); return; } done(el.dataset.c); });
     const last = $('mBody').querySelector(`[data-c="${d.lastChar || 'mina'}"]`); if (last) last.focus();

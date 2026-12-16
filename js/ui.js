@@ -1,7 +1,7 @@
 // ---------- persistent records ----------
 const Save = (() => {
   const KEY = 'neonShaker.v1';
-  let data = { found: [], reacts: [], best: 0, clears: 0, runs: 0, kills: 0, clearsBy: {}, settings: {} };
+  let data = { found: [], reacts: [], best: 0, clears: 0, runs: 0, kills: 0, clearsBy: {}, settings: {}, tips: 0, tipsTotal: 0, perks: {}, chars: { mina: true }, ach: {}, stats: {} };
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) data = Object.assign(data, s); } catch (e) { /* storage unavailable */ }
   data.settings = Object.assign({ bgm: 0.6, sfx: 0.8, shake: 1, nums: true, auto: false }, data.settings);
   return { data, write() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* ignore */ } } };
@@ -89,9 +89,9 @@ const UI = (() => {
     const c = RARITY[r.r].color;
     return `<div class="ic" style="border-color:${c};color:${c}">${r.ic}</div><div class="nm">${esc(r.name)}</div><div class="rr" style="color:${c}">${RARITY[r.r].name}</div><div class="ds">${esc(r.desc)}</div>${extra}`;
   }
-  function relicChoice(list, title, cb) {
+  function relicChoice(list, title, cb, reroll = null, left = 0) {
     modal({ title, note: 'カードをクリックして選ぶ。同じレリックは重ねがけできる。', body: `<div class="cards">${list.map((r, i) => `<button class="card" data-i="${i}" style="--c:${RARITY[r.r].color}88;border-color:${RARITY[r.r].color}66">${relicCard(r)}</button>`).join('')}</div>`,
-      buttons: [{ label: '選ばない（コイン+10）', fn: () => cb(null) }] });
+      buttons: [{ label: '選ばない（コイン+10）', fn: () => cb(null) }, ...(reroll ? [{ label: `引き直す（あと${left}回）`, fn: reroll }] : [])] });
     $('mBody').querySelectorAll('.card').forEach(el => el.onclick = () => cb(list[+el.dataset.i]));
   }
   function shop(items, p, buy, leave) {
@@ -171,13 +171,49 @@ const UI = (() => {
     $('sSfx').onchange = () => Audio.S.coin();
   }
 
+  // ---------- regulars' card (meta shop) ----------
+  function card(back) {
+    const d = Save.data;
+    const ch = CHARS.map(c => {
+      const own = !!d.chars[c.id];
+      const can = c.cost > 0 && d.tips >= c.cost;
+      const btn = own ? '<div class="pr" style="color:#7dff6a">解放済み</div>' : c.cost < 0 ? `<div class="pr" style="color:#a79fc4">${esc(c.cond)}</div>` : `<div class="pr">チップ ${c.cost}</div>`;
+      return `<button class="card${own ? ' sold owned' : ''}" data-c="${c.id}" ${!own && can ? '' : 'aria-disabled="true"'} style="border-color:${c.look.band}66"><div class="nm" style="color:${c.look.band}">${esc(c.name)}　<span class="rr">${esc(c.role)}</span></div><div class="ds">${esc(c.desc)}</div>${btn}</button>`;
+    }).join('');
+    const pk = PERKS.map(k => {
+      const lv = d.perks[k.id] || 0, max = k.cost.length, price = k.cost[lv];
+      const can = lv < max && d.tips >= price;
+      return `<button class="card${lv >= max ? ' sold owned' : ''}" data-k="${k.id}" ${can ? '' : 'aria-disabled="true"'}><div class="nm">${esc(k.name)}　<span class="rr" style="color:#ffc83d">Lv ${lv}/${max}</span></div><div class="ds">${esc(k.desc)}</div><div class="pr">${lv >= max ? '最大' : `チップ ${price}`}</div></button>`;
+    }).join('');
+    modal({ title: '常連カード', note: `所持チップ ${d.tips}　―　1周ごとに、進んだ距離・撃破・ボス・難易度に応じてチップがもらえる。`, wide: true,
+      body: `<div class="sec">バーテンダー</div><div class="cards">${ch}</div><div class="sec">特典（ずっと続く）</div><div class="cards">${pk}</div>`,
+      buttons: [{ label: 'もどる', cls: 'go', fn: back }] });
+    $('mBody').querySelectorAll('[data-c]').forEach(el => el.onclick = () => {
+      const c = CHAR_BY_ID[el.dataset.c]; if (d.chars[c.id] || c.cost < 0 || d.tips < c.cost) { Audio.S.deny(); return; }
+      d.tips -= c.cost; d.chars[c.id] = true; Save.write(); Audio.S.relic(); card(back);
+    });
+    $('mBody').querySelectorAll('[data-k]').forEach(el => el.onclick = () => {
+      const k = PERKS.find(x => x.id === el.dataset.k), lv = d.perks[k.id] || 0;
+      if (lv >= k.cost.length || d.tips < k.cost[lv]) { Audio.S.deny(); return; }
+      d.tips -= k.cost[lv]; d.perks[k.id] = lv + 1; Save.write(); Audio.S.buy(); card(back);
+    });
+  }
+  function chooseChar(done, back) {
+    const d = Save.data;
+    modal({ title: 'バーテンダーを選ぶ', note: 'まだのバーテンダーは、タイトルの「常連カード」でチップを使って解放できる。', wide: true,
+      body: `<div class="cards">${CHARS.map(c => { const own = !!d.chars[c.id]; return `<button class="card" data-c="${c.id}" ${own ? '' : 'aria-disabled="true"'} style="border-color:${c.look.band}66;${own ? '' : 'opacity:.45'}"><div class="nm" style="color:${c.look.band}">${esc(c.name)}　<span class="rr">${esc(c.role)}</span></div><div class="ds">${esc(c.desc)}</div>${own ? '' : `<div class="pr">${c.cost < 0 ? esc(c.cond) : `チップ ${c.cost} で解放`}</div>`}</button>`; }).join('')}</div>`,
+      buttons: [{ label: 'もどる', fn: back }] });
+    $('mBody').querySelectorAll('[data-c]').forEach(el => el.onclick = () => { if (!d.chars[el.dataset.c]) { Audio.S.deny(); return; } done(el.dataset.c); });
+    const last = $('mBody').querySelector(`[data-c="${d.lastChar || 'mina'}"]`); if (last) last.focus();
+  }
+
   // ---------- title / book ----------
   function showTitle() {
     ['how', 'book', 'bar', 'modal'].forEach(id => $(id).classList.add('hide'));
     $('title').classList.remove('hide');
     const d = Save.data;
     const cb = Object.entries(d.clearsBy || {}).filter(([, n]) => n).map(([k, n]) => `${DIFFS[k].name} ${n}回`).join('・');
-    $('records').innerHTML = d.runs ? `${cb ? 'クリア：' + cb + '<br>' : ''}最高到達 B${((d.best - 1) % 4) + 1}F${d.best > 4 ? ` +${Math.floor((d.best - 1) / 4)}` : ''}　/　クリア ${d.clears}回　/　発見レシピ ${d.found.length}/${RECIPES.length}　/　挑戦 ${d.runs}回` : '最初の一杯をどうぞ。';
+    $('records').innerHTML = `<b style="color:#ffc83d">チップ ${d.tips}</b><br>` + (d.runs ? `${cb ? 'クリア：' + cb + '<br>' : ''}最高到達 B${((d.best - 1) % 4) + 1}F${d.best > 4 ? ` +${Math.floor((d.best - 1) / 4)}` : ''}　/　クリア ${d.clears}回　/　発見レシピ ${d.found.length}/${RECIPES.length}　/　挑戦 ${d.runs}回` : '最初の一杯をどうぞ。');
   }
   let bookBack = null;
   function showBook(back) {
@@ -291,8 +327,9 @@ const UI = (() => {
   $('bBook2').onclick = () => showBook('bar');
   $('bBook').onclick = () => showBook('title');
   $('bHow').onclick = () => $('how').classList.remove('hide');
+  $('bCard').onclick = () => { $('title').classList.add('hide'); card(() => { close(); showTitle(); }); };
   $('bSet').onclick = () => { $('title').classList.add('hide'); settings(() => { close(); showTitle(); }); };
   document.querySelectorAll('.back').forEach(b => b.onclick = () => { b.closest('.ov').classList.add('hide'); });
 
-  return { padFocus, padPress, padBack, settings, blocking, hud, hudTick, relics, bossBar, banner, fade, flashHurt, modal, close, relicChoice, shop, buildView, runSummary, showTitle, showBook, openBar };
+  return { card, chooseChar, padFocus, padPress, padBack, settings, blocking, hud, hudTick, relics, bossBar, banner, fade, flashHurt, modal, close, relicChoice, shop, buildView, runSummary, showTitle, showBook, openBar };
 })();

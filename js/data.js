@@ -265,3 +265,34 @@ function rand(a, b) { return a + Math.random() * (b - a); }
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+// ---------- meta progression ----------
+// Playable bartenders. apply(p) runs on a fresh player; look tints the sprite.
+const CHARS = [
+  { id: 'mina', name: 'ミナ', role: '見習いバーバック', desc: 'バランス型。炎・氷・雷の雫を1つずつ持って始まる。', cost: 0,
+    look: { cape: '#3b1d6e', band: '#38f0ff', hat: '#241446' }, ess: { fire: 1, ice: 1, volt: 1 }, apply: () => {} },
+  { id: 'jin', name: 'ジン', role: '重い一発', desc: '弾は遅く大きく、1発が重い。弾が1体貫通する。炎の雫2つで始まる。', cost: 60,
+    look: { cape: '#6e1d1d', band: '#ff6a3d', hat: '#3a1010' }, ess: { fire: 2, venom: 1 },
+    apply: p => { p.s.dmg = 24; p.s.rate = 1.9; p.s.size = 8; p.s.shotSpeed = 430; p.s.pierce = 1; p.s.critMul = 2.5; } },
+  { id: 'soda', name: 'ソーダ', role: '韋駄天', desc: '足が速く、ダッシュの間隔が短く、連射が速い。ただしハート4つ。', cost: 80,
+    look: { cape: '#1d5a6e', band: '#7dff6a', hat: '#0e2a33' }, ess: { volt: 2, ice: 1 },
+    apply: p => { p.s.dmg = 6.5; p.s.rate = 6; p.s.speed = 285; p.s.dashCd = 0.5; p.s.maxHp = Math.max(2, p.s.maxHp - 2); p.hp = p.s.maxHp; } },
+  { id: 'luna', name: 'ルナ', role: '虚の魔女', desc: '最初から虚Lv1（弾が追尾）。弾が2発。ハート5つ。', cost: 120,
+    look: { cape: '#4a1d6e', band: '#c070ff', hat: '#1a0b26' }, ess: { void: 2, ice: 1 },
+    apply: p => { p.el.void = 1; p.s.count = 2; p.s.dmg = 8; p.s.maxHp = Math.max(2, p.s.maxHp - 1); p.hp = p.s.maxHp; } },
+  { id: 'noir', name: 'ノワール', role: 'マスター', desc: '店主の黒猫が自ら出陣。マスターの蝶ネクタイを持ち、5色の雫を1つずつ。ただしハート4つ。', cost: -1, cond: 'オン・ザ・ロック以上で一度クリアすると解放',
+    look: { cape: '#0a0a10', band: '#ff3d9a', hat: '#0a0a10', cat: true }, ess: { fire: 1, ice: 1, volt: 1, venom: 1, void: 1 },
+    apply: p => { p.s.maxHp = Math.max(2, p.s.maxHp - 2); p.hp = p.s.maxHp; p.startRelics = ['tie']; } },
+];
+const CHAR_BY_ID = Object.fromEntries(CHARS.map(c => [c.id, c]));
+
+// Permanent perks bought with tips. cost[i] is the price of level i+1.
+const PERKS = [
+  { id: 'regular', name: '常連の特典', desc: 'ランダムな雫を1つ多く持って始まる', cost: [30, 60, 100] },
+  { id: 'jar', name: 'チップ入れ', desc: 'コイン10枚を持って始まる', cost: [25, 50, 80] },
+  { id: 'spare', name: '予備のハート', desc: '最大ハート+1', cost: [80, 180] },
+  { id: 'discount', name: 'なじみの店', desc: 'ショップの値段 -10%', cost: [40, 90] },
+  { id: 'stockA', name: '仕入れ拡大', desc: '新しいレリック9種が出るようになる', cost: [90] },
+  { id: 'stockB', name: '秘蔵の酒', desc: '伝説級のレリック4種が出るようになる', cost: [160] },
+  { id: 'reroll', name: 'おかわり自由', desc: 'レリック選択を1周に1回だけ引き直せる（レベルごとに+1回）', cost: [60, 140] },
+];

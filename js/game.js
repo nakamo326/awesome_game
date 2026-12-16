@@ -12,7 +12,7 @@ const Game = (() => {
   let floor = 0, loop = 0, roomIdx = 0, room = null;
   let enemies = [], pb = [], eb = [], pickups = [], parts = [], texts = [], areas = [], holes = [], bolts = [], spawns = [], warns = [];
   let bg = null, time = 0, shake = 0, hitstop = 0, shopVisited = false, runTime = 0;
-  let boss = null, eid = 1, transition = null, diff = DIFFS.rock;
+  let boss = null, eid = 1, transition = null, diff = DIFFS.rock, charId = 'mina';
   const input = { keys: {}, mx: W / 2, my: H / 2, down: false, right: false, auto: false };
 
   // ---------- player ----------
@@ -26,7 +26,7 @@ const Game = (() => {
       ess: { fire: 0, ice: 0, volt: 0, venom: 0, void: 0 },
       rec: {}, mixes: [], relics: [], coins: 0, reacts: {},
       fireT: 0, shotN: 0, dashT: 0, dashCdT: 0, dashDir: [0, 0], dashHit: new Set(), inv: 0,
-      kills: 0, lifeCount: 0, saves: 0, trailT: 0, stormT: 0, novaT: 0, afterimg: [],
+      kills: 0, bosses: 0, rerolls: 0, look: CHARS[0].look, lifeCount: 0, saves: 0, trailT: 0, stormT: 0, novaT: 0, afterimg: [],
     };
   }
   const R = id => (p.rec[id] || 0);
@@ -223,7 +223,7 @@ const Game = (() => {
   function rollRelic(rarities, exclude = []) {
     const f = floor + loop;
     const w = { common: Math.max(15, 60 - f * 12), rare: 28 + f * 2, epic: 10 + f * 5, legendary: 3 + f * 2.5 };
-    const pool = RELICS.filter(r => (!rarities || rarities.includes(r.r)) && !exclude.includes(r.id));
+    const pool = RELICS.filter(r => (!rarities || rarities.includes(r.r)) && !exclude.includes(r.id) && (!r.lock || perk(r.lock)));
     const tot = pool.reduce((a, r) => a + w[r.r], 0);
     let x = Math.random() * tot;
     for (const r of pool) { x -= w[r.r]; if (x <= 0) return r; }
@@ -241,13 +241,13 @@ const Game = (() => {
     UI.relicChoice(list, title, rel => {
       if (rel) giveRelic(rel); else { p.coins += 10; Audio.S.coin(); }
       UI.close(); mode = 'play'; after && after();
-    });
+    }, p.rerolls > 0 ? () => { p.rerolls--; Audio.S.shake(); offerRelics(rarities, title, after); } : null, p.rerolls);
   }
   api.rollRelic = rollRelic; api.giveRelic = giveRelic;
 
   function openShop() {
     mode = 'modal';
-    const pm = 1 + loop * 0.5;
+    const pm = (1 + loop * 0.5) * (1 - 0.1 * (p.s.shopDisc || 0));
     const price = { common: 12, rare: 22, epic: 38, legendary: 60 };
     const items = [];
     const rels = [];
@@ -671,7 +671,7 @@ const Game = (() => {
   }
 
   function bossDefeated(b) {
-    p.kills++;
+    p.kills++; p.bosses++;
     for (const x of eb) burst(x.x, x.y, b.color, 1, 60, 0.3);
     eb = []; boss = null; UI.bossBar(null);
     for (const e of enemies) if (!e.dead && e !== b) { e.dead = true; burst(e.x, e.y, e.color, 12, 200); }
@@ -694,10 +694,19 @@ const Game = (() => {
   }
 
   // ---------- run flow ----------
-  function newRun(d) {
+  const perk = id => Save.data.perks[id] || 0;
+  function newRun(d, c) {
     if (d) diff = DIFFS[d];
+    if (c) charId = c;
     p = newPlayer(); floor = 0; loop = 0; roomIdx = 0; shopVisited = false; runTime = 0; time = 0;
-    p.ess.fire = 1; p.ess.ice = 1; p.ess.volt = 1;
+    const ch = CHAR_BY_ID[charId];
+    p.s.maxHp += perk('spare'); p.hp = p.s.maxHp;
+    ch.apply(p); p.look = ch.look; p.charId = ch.id;
+    for (const k in ch.ess) p.ess[k] += ch.ess[k];
+    for (let i = 0; i < perk('regular'); i++) p.ess[pick(ESS_IDS)]++;
+    p.coins += 10 * perk('jar'); p.rerolls = perk('reroll'); p.s.shopDisc = perk('discount');
+    for (const id of p.startRelics || []) { const r = RELIC_BY_ID[id]; p.relics.push(id); r.apply(p); }
+    p.hp = Math.min(p.hp, p.s.maxHp);
     input.auto = !!Save.data.settings.auto;
     Save.data.runs++; Save.write();
     UI.relics(p);
@@ -716,11 +725,14 @@ const Game = (() => {
     const best = Save.data.best;
     if (floor + loop * 4 + 1 > best) { Save.data.best = floor + loop * 4 + 1; Save.write(); }
     if (floor === 3) {
-      Save.data.clears++; Save.data.clearsBy[diff.id] = (Save.data.clearsBy[diff.id] || 0) + 1; Save.write();
+      Save.data.clears++; Save.data.clearsBy[diff.id] = (Save.data.clearsBy[diff.id] || 0) + 1;
+      if (diff.id !== 'soft' && !Save.data.chars.noir) { Save.data.chars.noir = true; setTimeout(() => UI.banner('ノワールが解放された！', '常連カードから選べる'), 400); }
+      Save.write();
       Audio.S.win();
       UI.openBar(loop ? 'loopclear' : 'ending', () => {
         mode = 'modal';
-        UI.modal({ title: loop ? `おかわり ${loop}杯目 クリア！` : '閉店まで守りきった！', note: 'ラスト・オーダーを倒した。', body: UI.runSummary(p, runTime, floor, loop),
+        const tips = payTips(true);
+        UI.modal({ title: loop ? `おかわり ${loop}杯目 クリア！` : '閉店まで守りきった！', note: `ラスト・オーダーを倒した。チップ +${tips}（所持 ${Save.data.tips}）`, body: UI.runSummary(p, runTime, floor, loop),
           buttons: [
             { label: 'おかわり（敵を強くして続ける）', cls: 'big', fn: () => { UI.close(); loop++; floor = 0; UI.openBar('loop', startFloor); } },
             { label: '閉店する（タイトルへ）', fn: () => { UI.close(); toTitle(); } },
@@ -732,15 +744,25 @@ const Game = (() => {
     floor++;
     UI.openBar(key, startFloor);
   }
+  function payTips(won) {
+    const prog = floor * 7 + roomIdx + loop * 28;
+    const reacts = Object.values(p.reacts).reduce((a, b) => a + b, 0);
+    const mult = { soft: 0.7, rock: 1, straight: 1.5 }[diff.id];
+    const t = Math.round((prog * 3 + p.kills * 0.15 + p.bosses * 15 + reacts * 0.05 + (won ? 40 : 0)) * mult);
+    Save.data.tips += t; Save.data.tipsTotal += t; Save.write();
+    return t;
+  }
+  api.payTips = payTips;
   function gameOver() {
     mode = 'dead';
     Audio.S.die();
     const reached = floor + loop * 4 + 1;
     if (reached > Save.data.best) Save.data.best = reached;
     Save.data.kills += p.kills; Save.write();
+    const tips = payTips(false);
     setTimeout(() => {
       UI.hud(false);
-      UI.modal({ title: '酔いつぶれた…', note: `B${floor + 1}F ${FLOORS[floor].name}${loop ? `（おかわり${loop}杯目）` : ''} の ${roomIdx + 1} 部屋目で倒れた。`, body: UI.runSummary(p, runTime, floor, loop),
+      UI.modal({ title: '酔いつぶれた…', note: `B${floor + 1}F ${FLOORS[floor].name}${loop ? `（おかわり${loop}杯目）` : ''} の ${roomIdx + 1} 部屋目で倒れた。チップ +${tips}（所持 ${Save.data.tips}）`, body: UI.runSummary(p, runTime, floor, loop),
         buttons: [{ label: 'もう一杯（再挑戦）', cls: 'big', fn: () => { UI.close(); newRun(); } }, { label: 'タイトルへ', fn: () => { UI.close(); toTitle(); } }] });
     }, 900);
   }
@@ -1146,6 +1168,7 @@ const Game = (() => {
     p: { get: () => p },
     diff: { get: () => diff },
     floor: { get: () => floor },
+    charId: { get: () => charId },
     mode: { get: () => mode, set: v => { mode = v; } },
   });
   Object.assign(api, { newRun, toTitle, startFloor, R, particle });

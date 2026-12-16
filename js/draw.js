@@ -72,21 +72,25 @@ const Draw = (() => {
     // shadow
     ctx.fillStyle = '#0008'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 14, 12, 5, 0, 0, 7); ctx.fill();
     // cape
-    ctx.fillStyle = '#3b1d6e';
+    const L = p.look || {};
+    ctx.fillStyle = L.cape || '#3b1d6e';
     ctx.beginPath(); ctx.moveTo(x - 11, y + 12); ctx.quadraticCurveTo(x, y - 6, x + 11, y + 12); ctx.closePath(); ctx.fill();
     // body
     ctx.fillStyle = '#18122c'; ctx.beginPath(); ctx.ellipse(x, y + 5, 9, 9, 0, 0, 7); ctx.fill();
     ctx.fillStyle = '#ff3d9a'; ctx.fillRect(x - 2, y + 1, 4, 3); // bow tie
     // face
-    ctx.fillStyle = '#ffe3d1'; ctx.beginPath(); ctx.arc(x, y - 4, 7.5, 0, 7); ctx.fill();
+    ctx.fillStyle = L.cat ? '#15131c' : '#ffe3d1'; ctx.beginPath(); ctx.arc(x, y - 4, 7.5, 0, 7); ctx.fill();
+    if (L.cat) { ctx.beginPath(); ctx.moveTo(x - 7, y - 7); ctx.lineTo(x - 5, y - 15); ctx.lineTo(x - 1, y - 10); ctx.moveTo(x + 7, y - 7); ctx.lineTo(x + 5, y - 15); ctx.lineTo(x + 1, y - 10); ctx.fill(); }
     const dx = Math.cos(a), dy = Math.sin(a);
-    ctx.fillStyle = '#1b0f2a';
+    ctx.fillStyle = L.cat ? '#ffe14a' : '#1b0f2a';
     ctx.beginPath(); ctx.arc(x - 2.8 + dx * 1.6, y - 4 + dy * 1.4, 1.5, 0, 7); ctx.arc(x + 2.8 + dx * 1.6, y - 4 + dy * 1.4, 1.5, 0, 7); ctx.fill();
     // hat
-    ctx.fillStyle = '#241446';
+    if (!L.cat) {
+    ctx.fillStyle = L.hat || '#241446';
     ctx.beginPath(); ctx.ellipse(x, y - 9, 12, 3.5, 0, 0, 7); ctx.fill();
     ctx.beginPath(); ctx.moveTo(x - 7, y - 10); ctx.lineTo(x + 3 - dx * 3, y - 27); ctx.lineTo(x + 7, y - 10); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#38f0ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 6.5, y - 12); ctx.lineTo(x + 6.5, y - 12); ctx.stroke();
+    ctx.strokeStyle = L.band || '#38f0ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 6.5, y - 12); ctx.lineTo(x + 6.5, y - 12); ctx.stroke();
+    }
     // shaker in hand
     const hx = x + dx * 15, hy = y + 4 + dy * 12;
     ctx.save(); ctx.translate(hx, hy); ctx.rotate(a + Math.PI / 2);

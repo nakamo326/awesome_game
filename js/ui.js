@@ -86,7 +86,8 @@ const UI = (() => {
     const got = ACHS.filter(a => Save.data.ach[a.id]).length;
     const D = Save.data, S = D.stats, pt = Math.round(S.time || 0), byC = S.byChar || {};
     const fav = Object.entries(byC).sort((a, b) => b[1] - a[1])[0];
-    const stat = [['挑戦', `${D.runs}回`], ['クリア', `${D.clears}回`], ['倒した酒の精', `${D.kills}体`], ['遊んだ時間', `${Math.floor(pt / 3600)}時間${Math.floor(pt / 60) % 60}分`], ['作ったカクテル', `${S.mixes || 0}杯`], ['もらったチップ', `${D.tipsTotal}`], ['よく選ぶバーテンダー', fav && CHAR_BY_ID[fav[0]] ? `${CHAR_BY_ID[fav[0]].name}（${fav[1]}回）` : '―'], ['ボスラッシュ最速', D.rush && D.rush.best ? `${Math.floor(D.rush.best / 60)}分${String(D.rush.best % 60).padStart(2, '0')}秒` : '―']];
+    const foe = Object.entries(S.dc || {}).sort((a, b) => b[1] - a[1])[0];
+    const stat = [['挑戦', `${D.runs}回`], ['クリア', `${D.clears}回`], ['倒した酒の精', `${D.kills}体`], ['遊んだ時間', `${Math.floor(pt / 3600)}時間${Math.floor(pt / 60) % 60}分`], ['作ったカクテル', `${S.mixes || 0}杯`], ['もらったチップ', `${D.tipsTotal}`], ['よく選ぶバーテンダー', fav && CHAR_BY_ID[fav[0]] ? `${CHAR_BY_ID[fav[0]].name}（${fav[1]}回）` : '―'], ['ボスラッシュ最速', D.rush && D.rush.best ? `${Math.floor(D.rush.best / 60)}分${String(D.rush.best % 60).padStart(2, '0')}秒` : '―'], ['いちばん多い「とどめ」', foe ? `${foe[0]}（${foe[1]}回）` : '―']];
     modal({ title: '実績', note: `${got} / ${ACHS.length} 達成　―　達成するとチップがもらえる。`, wide: true,
       body: `<div class="sec">通算記録</div><div class="statList">${stat.map(([k, v]) => `<div><span>${k}</span>　<b>${esc(v)}</b></div>`).join('')}</div><div class="sec">実績</div><div id="bookList">${ACHS.map(a => { const g = !!Save.data.ach[a.id]; return `<div class="rec${g ? '' : ' un'}"><div class="nm">${g ? '★ ' : ''}${esc(a.name)}</div><div class="ds">${esc(a.desc)}</div><div class="ds" style="color:#ffc83d">チップ ${a.tips}</div></div>`; }).join('')}</div>`,
       buttons: [{ label: 'もどる', cls: 'go', fn: back }] });

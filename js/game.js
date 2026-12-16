@@ -140,7 +140,7 @@ const Game = (() => {
     room.pillars = room.pillars.filter(q => q !== o);
     explode(o.x, o.y, 115, 40 + st.dmg() * 4, '#ff8a3d', null);
     burst(o.x, o.y, '#ffb347', 30, 320, 0.6, 4); addShake(8);
-    if (Math.hypot(p.x - o.x, p.y - o.y) < 105) hurtPlayer(1);
+    if (Math.hypot(p.x - o.x, p.y - o.y) < 105) hurtPlayer(1, false, '樽の爆発');
   }
   function updateHazards(dt) {
     if (!room.haz) return;
@@ -154,7 +154,7 @@ const Game = (() => {
         if (ph >= h.cyc - 0.35) {
           if (!h.zapped) { h.zapped = true; Audio.S.zap(); for (let i = 0; i < 3; i++) bolt(h.a.x, h.a.y, h.b.x, h.b.y, '#ffe14a'); }
           else if (Math.random() < 0.5) bolt(h.a.x, h.a.y, h.b.x, h.b.y, '#fff7a0');
-          if (segDist(p.x, p.y, h.a, h.b) < 14) hurtPlayer(1);
+          if (segDist(p.x, p.y, h.a, h.b) < 14) hurtPlayer(1, false, 'テスラコイルの放電');
           for (const e of enemies) if (!e.dead && !e.boss && segDist(e.x, e.y, h.a, h.b) < e.r + 6 && !(e.coilHit > h.t - 0.4)) { e.coilHit = h.t; damage(e, 30 + st.dmg() * 2.5, false, '#ffe14a'); }
         } else h.zapped = false;
       }
@@ -564,10 +564,12 @@ const Game = (() => {
       else if (touch.on && navigator.vibrate) navigator.vibrate(ms);
     } catch (e) { /* not supported */ }
   }
-  function hurtPlayer(n = 1, force = false) {
+  const who = e => e.boss ? e.name : (e.elite ? 'エリートの' : '') + ((ENEMIES[e.type] || {}).name || '敵');
+  let shooter = '';
+  function hurtPlayer(n = 1, force = false, cause = '') {
     if (!force && (p.inv > 0 || p.dashT > 0)) return;
     if (!force && p.s.block && Math.random() < p.s.block) { p.inv = 0.5; num(p.x, p.y - 26, 'ブロック', '#ffc83d', 16); ring(p.x, p.y, 30, '#ffc83d'); Audio.S.crit(); return; }
-    p.hp -= n; p.hits++; if (room) room.hit = true;
+    p.hp -= n; p.hits++; if (room) room.hit = true; p.cause = cause || 'アクシデント';
     if (p.hp <= 0 && R('dragon') && p.saves < R('dragon')) { p.saves++; p.hp = 1; UI.banner('竜の息吹', '致命傷を耐えた！'); }
     if (p.hp <= 0 && p.s.revive > 0) { p.s.revive--; p.hp = p.s.maxHp; p.inv = 2.5; UI.banner('不死鳥の羽', 'ハート全回復で立ち上がった！'); burst(p.x, p.y, '#ffae2b', 60, 400, 1); eb = []; }
     p.inv = diff.inv * p.s.invMul;
@@ -582,7 +584,7 @@ const Game = (() => {
 
   // ---------- enemy bullets ----------
   function shoot(x, y, a, speed, opts = {}) {
-    eb.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: opts.r || 6, color: opts.color || '#ff4fa6', life: opts.life || 6, delay: opts.delay || 0, dA: opts.dA, dS: opts.dS, acc: opts.acc || 0, turn: opts.turn || 0, splitT: opts.splitT });
+    eb.push({ src: shooter || (boss && !boss.dead ? boss.name : ''), x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: opts.r || 6, color: opts.color || '#ff4fa6', life: opts.life || 6, delay: opts.delay || 0, dA: opts.dA, dS: opts.dS, acc: opts.acc || 0, turn: opts.turn || 0, splitT: opts.splitT });
   }
   function ringShot(x, y, n, speed, off = 0, opts) { for (let i = 0; i < n; i++) shoot(x, y, off + i * 6.283 / n, speed, opts); Audio.S.ebullet(); }
   function fan(x, y, a, n, spread, speed, opts) { for (let i = 0; i < n; i++) shoot(x, y, a + (i - (n - 1) / 2) * spread, speed, opts); Audio.S.ebullet(); }
@@ -636,7 +638,7 @@ const Game = (() => {
         break;
       }
       case 'bomber': {
-        if (e.state === 'arm') { if (e.t <= 0) { e.dead = true; const r = 78; ring(e.x, e.y, r, '#ffd23f'); burst(e.x, e.y, '#ffd23f', 30, 300); addShake(6); Audio.S.boom(); if (Math.hypot(p.x - e.x, p.y - e.y) < r) hurtPlayer(1); for (const o of enemies) if (o !== e && !o.dead && Math.hypot(o.x - e.x, o.y - e.y) < r) damage(o, 40, false, '#ffd23f'); return; } }
+        if (e.state === 'arm') { if (e.t <= 0) { e.dead = true; const r = 78; ring(e.x, e.y, r, '#ffd23f'); burst(e.x, e.y, '#ffd23f', 30, 300); addShake(6); Audio.S.boom(); if (Math.hypot(p.x - e.x, p.y - e.y) < r) hurtPlayer(1, false, who(e) + 'の自爆'); for (const o of enemies) if (o !== e && !o.dead && Math.hypot(o.x - e.x, o.y - e.y) < r) damage(o, 40, false, '#ffd23f'); return; } }
         else { mx = ux; my = uy; if (d < 62) { e.state = 'arm'; e.t = 0.65; } }
         break;
       }
@@ -717,7 +719,7 @@ const Game = (() => {
     }
     e.x += e.vx * dt; e.y += e.vy * dt;
     // contact
-    if (e.state !== 'fade' && !e.air && e.state !== 'pop' && d < e.r * 0.8 + p.r + 4) hurtPlayer(1);
+    if (e.state !== 'fade' && !e.air && e.state !== 'pop' && d < e.r * 0.8 + p.r + 4) hurtPlayer(1, false, who(e) + 'の体当たり');
   }
 
   // ---------- bosses ----------
@@ -772,7 +774,7 @@ const Game = (() => {
     else if (b.kind === 'jukebox') jukebox(b, dt, P, a2p, S, col);
     else lastorder(b, dt, P, a2p, S, col);
     b.x = clamp(b.x, WALL + b.r, W - WALL - b.r); b.y = clamp(b.y, WALL + b.r, H - WALL - b.r);
-    if (!b.air && Math.hypot(p.x - b.x, p.y - b.y) < b.r * 0.85 + p.r) hurtPlayer(1);
+    if (!b.air && Math.hypot(p.x - b.x, p.y - b.y) < b.r * 0.85 + p.r) hurtPlayer(1, false, b.name + 'の体当たり');
   }
   function choosePat(b) {
     const L = { ratking: ['ratPack', 'tail', 'cheese'], rose: ['pour', 'swirl', 'glide'], jukebox: ['beat', 'notes', 'speaker'], cork: ['corkVolley', 'charge', 'popRing'], mistral: ['snow', 'iceWall', 'freezeAim'], voltec: ['strike', 'orbs', 'baton'], grog: ['hop', 'spit', 'summon'], verglas: ['spiral', 'lance', 'glide'], alembic: ['arms', 'rain', 'burst', 'turrets'], owner: [['beam', 'rain', 'tips'], ['beam', 'sign', 'mirror', 'rain'], ['sign', 'beam', 'tips', 'mirror', 'rain']][b.phase - 1], lastorder: [['flower', 'lance', 'dashTrail'], ['arms', 'flower', 'summon', 'gapRing'], ['frenzy', 'dashTrail', 'gapRing', 'flower']][b.phase - 1] };
@@ -873,7 +875,7 @@ const Game = (() => {
       if (b.step < n && b.pt > b.step * 0.35) { b.step++; b.bombs.push({ x: clamp(p.x + rand(-60, 60), WALL + 40, W - WALL - 40), y: clamp(p.y + rand(-60, 60), WALL + 40, H - WALL - 40), t: 0.95 }); }
       for (const m of b.bombs) {
         m.t -= dt; warns.push({ circle: true, x: m.x, y: m.y, r: 52, t: dt * 1.5, color: '#ffd23f' });
-        if (m.t <= 0 && !m.done) { m.done = true; burst(m.x, m.y, '#ffd23f', 24, 260, 0.5); addShake(5); Audio.S.boom(); if (Math.hypot(p.x - m.x, p.y - m.y) < 52) hurtPlayer(1); ringShot(m.x, m.y, P > 1 ? 10 : 8, 140 * S, Math.random(), { color: '#ffd23f', r: 6 }); }
+        if (m.t <= 0 && !m.done) { m.done = true; burst(m.x, m.y, '#ffd23f', 24, 260, 0.5); addShake(5); Audio.S.boom(); if (Math.hypot(p.x - m.x, p.y - m.y) < 52) hurtPlayer(1, false, b.name + 'の爆弾'); ringShot(m.x, m.y, P > 1 ? 10 : 8, 140 * S, Math.random(), { color: '#ffd23f', r: 6 }); }
       }
       if (b.bombs.length >= n && b.bombs.every(m => m.done)) { b.bombs = null; done(b); }
     }
@@ -1221,12 +1223,14 @@ const Game = (() => {
     Audio.S.die();
     const reached = Math.min(floor, 3) + loop * 4 + 1;
     if (!runCfg.rush && reached > Save.data.best) Save.data.best = reached;
-    Save.data.kills += p.kills; Save.write();
+    Save.data.kills += p.kills;
+    if (p.cause) { const dc = Save.data.stats.dc = Save.data.stats.dc || {}; dc[p.cause] = (dc[p.cause] || 0) + 1; }
+    Save.write();
     recordRun(false); if (!runCfg.rush) clearCkpt();
     const tips = payTips(false);
     setTimeout(() => {
       UI.hud(false);
-      UI.modal({ title: '酔いつぶれた…', note: `${runCfg.rush ? `ボスラッシュ ${rushStage + 1} / ${rushList.length} 戦目で倒れた。` : `B${floor + 1}F ${FLOORS[floor].name}${loop ? `（おかわり${loop}杯目）` : ''} の ${roomIdx + 1} 部屋目で倒れた。`}チップ +${tips}（所持 ${Save.data.tips}）`, body: UI.runSummary(p, runTime, floor, loop),
+      UI.modal({ title: '酔いつぶれた…', note: `${runCfg.rush ? `ボスラッシュ ${rushStage + 1} / ${rushList.length} 戦目で倒れた。` : `B${floor + 1}F ${FLOORS[floor].name}${loop ? `（おかわり${loop}杯目）` : ''} の ${roomIdx + 1} 部屋目で倒れた。`}${p.cause ? `とどめ：${p.cause}。` : ''}チップ +${tips}（所持 ${Save.data.tips}）`, body: UI.runSummary(p, runTime, floor, loop),
         buttons: [{ label: 'もう一杯（再挑戦）', cls: 'big', fn: () => { UI.close(); newRun(); } }, { label: 'タイトルへ', fn: () => { UI.close(); toTitle(); } }, { label: '結果をコピー', fn: () => UI.copyText(shareText(runCfg.rush ? `ボスラッシュ ${rushStage + 1}/${rushList.length}戦目で酔いつぶれた` : `B${floor + 1}F${loop ? ` +${loop}` : ''}で酔いつぶれた`), '結果をコピーした') }] });
     }, 900);
   }
@@ -1390,7 +1394,7 @@ const Game = (() => {
     }
 
     // enemies
-    for (const e of enemies) { if (e.dead) continue; if (e.boss) updBoss(e, dt); else updEnemy(e, dt); }
+    for (const e of enemies) { if (e.dead) continue; shooter = who(e); if (e.boss) updBoss(e, dt); else updEnemy(e, dt); } shooter = '';
     // separation + walls + pillars
     for (let i = 0; i < enemies.length; i++) {
       const a = enemies[i]; if (a.dead) continue;
@@ -1458,7 +1462,7 @@ const Game = (() => {
       if (b.bounce > 0 && (b.y < WALL || b.y > H - WALL)) { b.vy *= -1; b.bounce--; b.y = clamp(b.y, WALL, H - WALL); }
       if (b.x < WALL - 10 || b.x > W - WALL + 10 || b.y < WALL - 10 || b.y > H - WALL + 10) b.life = 0;
       for (const o of room.pillars) if (Math.hypot(b.x - o.x, b.y - o.y) < o.r + b.r) { b.life = 0; burst(b.x, b.y, b.color, 3, 80, 0.2, 2); }
-      if (b.life > 0 && Math.hypot(b.x - p.x, b.y - p.y) < b.r * 0.8 + pr) { if (p.inv <= 0 && p.dashT <= 0) { b.life = 0; hurtPlayer(1); } }
+      if (b.life > 0 && Math.hypot(b.x - p.x, b.y - p.y) < b.r * 0.8 + pr) { if (p.inv <= 0 && p.dashT <= 0) { b.life = 0; hurtPlayer(1, false, (b.src || (boss && !boss.dead ? boss.name : '敵')) + 'の弾'); } }
     }
     eb = eb.filter(b => b.life > 0);
 

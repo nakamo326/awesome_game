@@ -33,7 +33,7 @@ const Game = (() => {
   const R = id => (p.rec[id] || 0);
   const st = {
     dmg: () => (R('sunrise') && room && room.t < 4 && room.state !== 'clear' ? 1 + 0.7 * R('sunrise') : 1) * p.s.dmg * p.s.dmgMul * (1 + 0.08 * p.el.fire) * Math.pow(1.35, R('eclipse')) * (1 + 0.12 * p.s.blood * Math.max(0, p.s.maxHp - p.hp)) * (p.s.greed ? 1 + 0.01 * Math.floor(p.coins / 10) : 1) * (p.s.lastStand && p.hp <= 1 ? 1 + p.s.lastStand : 1),
-    rate: () => (p.buffT > 0 ? 1.8 : 1) * p.s.rate * p.s.rateMul * (1 + 0.08 * p.el.volt) * (p.s.rush && room && room.t < 8 && (room.state === 'fight' || room.state === 'bossfight') ? 1 + 0.6 * p.s.rush : 1),
+    rate: () => (p.s.bell && p.hp <= 1 ? 2 : 1) * (p.buffT > 0 ? 1.8 : 1) * p.s.rate * p.s.rateMul * (1 + 0.08 * p.el.volt) * (p.s.rush && room && room.t < 8 && (room.state === 'fight' || room.state === 'bossfight') ? 1 + 0.6 * p.s.rush : 1),
     count: () => p.s.count + Math.floor(p.el.void / 2),
     homing: () => p.s.homing + p.el.void * 0.9,
     pierce: () => p.s.pierce + 2 * R('plasma'),
@@ -210,6 +210,7 @@ const Game = (() => {
     // vacuum pickups
     for (const k of pickups) k.vac = true;
     const t = room.type;
+    if ((t === 'combat' || t === 'elite' || t === 'curse') && p.s.bucket) for (let i = 0; i < p.s.bucket; i++) dropEss(W / 2 + rand(-60, 60), H / 2 + rand(-40, 40));
     if (t === 'combat') {
       for (let i = 0; i < 2; i++) dropEss(W / 2 + rand(-40, 40), H / 2 + rand(-30, 30));
       dropCoins(W / 2, H / 2, 3 + floor);
@@ -323,7 +324,7 @@ const Game = (() => {
 
   function openShop() {
     mode = 'modal';
-    const pm = (1 + loop * 0.5) * (1 - 0.1 * (p.s.shopDisc || 0));
+    const pm = (1 + loop * 0.5) * Math.max(0.4, 1 - 0.1 * (p.s.shopDisc || 0));
     const price = { common: 12, rare: 22, epic: 38, legendary: 60 };
     const items = [];
     const rels = [];
@@ -379,7 +380,7 @@ const Game = (() => {
 
   function damage(e, amount, crit = false, color = null, show = true) {
     if (e.dead || e.inv > 0) return;
-    if (e.frozen > 0) amount *= 1.5;
+    if (e.frozen > 0) amount *= 1.5 * (p.s.frozenMul || 1);
     if (e.brittle > 0) amount *= 1.4;
     if (R('nightshade') && e.poison > 0) amount *= 1 + 0.2 * R('nightshade');
     e.hp -= amount; e.flash = 0.06;
@@ -524,6 +525,7 @@ const Game = (() => {
     if (el.fire >= 3 && e.burn > 0) explode(e.x, e.y, 55 + el.fire * 5, 10 * el.fire * st.pow(), '#ff6a3d', e);
     if (el.ice >= 3 && e.frozen > 0) { for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; pb.push({ x: e.x, y: e.y, vx: Math.cos(a) * 420, vy: Math.sin(a) * 420, r: 4, dmg: st.dmg() * 0.6, life: 0.4, pierce: 1, bounce: 0, homing: 0, hit: [e.id], gen: 1, frac: 0, kind: 'shard' }); } burst(e.x, e.y, '#bdf3ff', 14, 200, 0.5); }
     if (el.venom >= 3 && e.poison > 0) areas.push({ x: e.x, y: e.y, r: 50 + el.venom * 4, t: 3, max: 3, kind: 'poison', tick: 0 });
+    if (p.s.neon && Math.random() < 0.25 * p.s.neon) { const near = enemies.filter(o => !o.dead && o !== e).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y)).slice(0, 2); for (const o of near) { bolt(e.x, e.y, o.x, o.y, '#ff4fa6'); damage(o, st.dmg() * 1.4, false, '#ff4fa6'); } if (near.length) Audio.S.zap(); }
     if (R('glacier') && e.frozen > 0) { p.sk = Math.min(skNeed(), p.sk + 2 * R('glacier')); p.coins += R('glacier'); }
     if (R('thunder') && e.poison > 0) { const near = enemies.filter(o => !o.dead && o !== e).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y)).slice(0, 3 * R('thunder')); for (const o of near) { bolt(e.x, e.y, o.x, o.y, '#ffe14a'); damage(o, st.dmg() * 1.6 * st.pow(), false, '#ffe14a'); o.shock = Math.max(o.shock || 0, 1); } if (near.length) Audio.S.zap(); }
     if (R('lotus')) for (let i = 0; i < 3 * R('lotus'); i++) { const a = Math.random() * 6.283; pb.push({ x: e.x, y: e.y, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, r: 5, dmg: st.dmg() * 0.8, life: 1.4, pierce: 0, bounce: 0, homing: 6, hit: [e.id], gen: 1, frac: 0, kind: 'wisp' }); }
@@ -997,6 +999,7 @@ const Game = (() => {
     for (let i = 0; i < 6; i++) later(i * 120, () => explode(b.x + rand(-60, 60), b.y + rand(-60, 60), 70, 0, b.color, null));
     burst(b.x, b.y, b.color, 90, 520, 1.2, 5);
     dropCoins(b.x, b.y, 15 + floor * 5);
+    if (p.s.chaser) { p.hp = p.s.maxHp; later(800, () => { num(p.x, p.y - 30, 'チェイサー：全回復', '#6fd8ff', 16); Audio.S.heal(); }); }
     for (let i = 0; i < 3; i++) dropEss(b.x + rand(-50, 50), b.y + rand(-30, 30));
     p.hp = Math.min(p.s.maxHp, p.hp + diff.bossHeal);
     UI.banner('撃破！', b.name);
@@ -1309,7 +1312,8 @@ const Game = (() => {
       if (p.dashT <= 0 && R('mint')) { for (let i = 0; i < 12 * R('mint'); i++) { const a = i * 6.283 / (12 * R('mint')); pb.push({ x: p.x, y: p.y, vx: Math.cos(a) * 420, vy: Math.sin(a) * 420, r: 5, dmg: st.dmg() * 0.8, life: 0.5, pierce: 1, bounce: 0, homing: 0, hit: [], gen: 1, frac: 0, kind: 'mint' }); } Audio.S.freeze(); }
     } else {
       const ice = (p.onIce ? 1.3 : 1) * (p.buffT > 0 ? 1.3 : 1); p.onIce = false;
-      p.x += mx * p.s.speed * ice * dt; p.y += my * p.s.speed * ice * dt;
+      const bell = p.s.bell && p.hp <= 1 ? 1.3 : 1;
+      p.x += mx * p.s.speed * ice * bell * dt; p.y += my * p.s.speed * ice * bell * dt;
       if (ice > 1 && p.moving && Math.random() < 0.3) particle(p.x, p.y + 8, -mx * 60, -my * 60, '#bdf3ff', 0.3, 2);
       if ((input.right || k[KB.dash] || pad.dash || touch.dash) && p.dashCdT <= 0) {
         touch.dash = false;

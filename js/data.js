@@ -84,6 +84,13 @@ const RELICS = [
   { id: 'tipstar', r: 'common', ic: '✧', name: 'スターの投げ銭', desc: '必殺技を使うたびにコイン+6、ハートが減っていれば1回復', apply: p => { p.s.skTip += 1; } },
   { id: 'umbrella', r: 'common', ic: '☂', name: 'カクテルの傘', desc: '被弾したとき、25%で無効にする', apply: p => p.s.block = 1 - (1 - p.s.block) * 0.75 },
   { id: 'metro', r: 'rare', ic: '♩', name: 'メトロノーム', desc: '部屋に入ってから8秒間、連射+60%', apply: p => p.s.rush += 1 },
+  { id: 'tab', r: 'common', ic: '✎', name: 'ツケの帳面', desc: 'ショップの値段-15%', apply: p => { p.s.shopDisc = (p.s.shopDisc || 0) + 1.5; } },
+  { id: 'stack', r: 'common', ic: '☰', name: '重ねたコースター', desc: '最大ハート+1、移動速度-5%', apply: p => { p.s.maxHp += 1; p.hp += 1; p.s.speed *= 0.95; } },
+  { id: 'bucket', r: 'rare', ic: '◫', name: 'アイスバケツ', desc: '戦闘の部屋をクリアするたび、エッセンスを1つ多く落とす', apply: p => { p.s.bucket = (p.s.bucket || 0) + 1; } },
+  { id: 'chaser', r: 'rare', ic: '◌', name: 'チェイサーの水', desc: 'ボスを倒すとハートが全回復する', apply: p => { p.s.chaser = 1; } },
+  { id: 'roundice', r: 'rare', ic: '◯', name: '丸氷', desc: '凍った敵へのダメージがさらに+50%', apply: p => { p.s.frozenMul = (p.s.frozenMul || 1) * 1.5; } },
+  { id: 'neon', r: 'epic', ic: 'ϟ', name: 'ネオン管の切れ端', desc: '敵を倒すと25%で、近くの敵2体に稲妻が走る', apply: p => { p.s.neon = (p.s.neon || 0) + 1; } },
+  { id: 'bell', r: 'legendary', ic: 'Ω', name: 'ラストコールの鐘', desc: 'ハートが1のとき、連射×2・移動+30%', apply: p => { p.s.bell = (p.s.bell || 0) + 1; } },
   { id: 'mary', r: 'epic', ic: '✝', name: 'ブラッディ・メアリー', desc: '失ったハート1つにつきダメージ+12%', apply: p => p.s.blood += 1 },
   // unlocked by the "stockA" perk
   { id: 'vFire', r: 'common', ic: '▴', lock: 'stockA', name: '火種の小瓶', desc: '炎Lv+1', apply: p => p.el.fire++ },
@@ -148,6 +155,8 @@ const SETS = [
   { id: 'guard', name: '割れないグラス', need: ['glass', 'ghostice', 'umbrella'], desc: '最大ハート+1、被弾を無効にする確率+15%', apply: p => { p.s.maxHp += 1; p.hp += 1; p.s.block = 1 - (1 - p.s.block) * 0.85; } },
   { id: 'show', name: 'ワンマンショー', need: ['belt', 'encore', 'tipstar'], desc: '技ゲージの必要数-15%、技を使うと3秒無敵', apply: p => { p.s.skMul *= 0.85; p.s.skInv = (p.s.skInv || 0) + 3; } },
   { id: 'boom', name: '乾杯の爆音', need: ['jug', 'cork'], desc: '爆発のダメージ+50%', apply: p => { p.s.boomMul = (p.s.boomMul || 1) * 1.5; } },
+  { id: 'closing', name: '閉店まぎわの覚悟', need: ['bell', 'mary'], desc: 'ハートが1のとき、ダメージ+50%', apply: p => { p.s.lastStand = (p.s.lastStand || 0) + 0.5; } },
+  { id: 'regular', name: '常連の特権', need: ['tab', 'magnet'], desc: 'ショップの値段さらに-10%、コイン+1枚ずつ', apply: p => { p.s.shopDisc = (p.s.shopDisc || 0) + 1; p.s.coinBonus += 1; } },
   { id: 'blood', name: 'ブラッディ・ブランチ', need: ['tomato', 'mary'], desc: 'ハートが1のとき、ダメージ+40%', apply: p => { p.s.lastStand = (p.s.lastStand || 0) + 0.4; } },
 ];
 const SET_BY_ID = Object.fromEntries(SETS.map(s => [s.id, s]));
@@ -433,6 +442,36 @@ const EVENTS = [
       let n = 0; for (const j of ESS_IDS) if (j !== k) { n += g.p.ess[j]; g.p.ess[j] = 0; }
       g.p.ess[k] += n + 1; Audio.S.ess(); return `雫がすべて${ESS[k].name}に染まり、おまけに1つ増えた（${ESS[k].name}×${g.p.ess[k]}）。`;
     } })).concat([{ label: '何もしない', run: () => 'シェイカーをそっと置いた。' }]),
+  },
+  {
+    title: '常連客の昔話',
+    text: 'カウンターの端で、年老いた常連がグラスを揺らしている。「この地下が酒蔵だった頃の話を聞くかい？」',
+    choices: [
+      { label: '話を聞く（エッセンス+3）', run: g => { for (let i = 0; i < 3; i++) g.p.ess[pick(ESS_IDS)]++; Audio.S.ess(); return '長い話だった。気がつくとポケットに雫が3つ入っていた。「みやげだよ」'; } },
+      { label: '一杯おごる（コイン12）', cond: g => g.p.coins >= 12, run: g => { g.p.coins -= 12; const rel = g.rollRelic(['rare', 'epic']); g.giveRelic(rel); return `「ありがとよ。代わりにこれをやろう」 <b>${rel.name}</b> を受け取った。`; } },
+      { label: '会釈して通り過ぎる', run: () => '「またな、見習いさん」' },
+    ],
+  },
+  {
+    title: 'ネズミの密輸団',
+    text: '物陰でネズミたちがチーズを運んでいる。親分の手下らしい。こちらに気づいて固まった。',
+    choices: [
+      { label: '見逃す代わりに分け前をもらう', run: g => { g.p.coins += 8 + g.floor * 3; Audio.S.coin(); return `ネズミたちは慌ててコインを差し出した。コイン+${8 + g.floor * 3}。`; } },
+      { label: 'ハートを1つ渡して取引する', cond: g => g.p.hp > 1, run: g => { g.hurtPlayer(1, true); const rel = g.rollRelic(['epic']); g.giveRelic(rel); return `血の契約だ。ネズミたちは奥から <b>${rel.name}</b> を運んできた。`; } },
+      { label: '追い払う', run: () => 'ネズミたちは散り散りに逃げていった。' },
+    ],
+  },
+  {
+    title: 'グラスの塔',
+    text: '天井まで積み上がったグラスの塔。てっぺんに、きらりと光るものが見える。',
+    choices: [
+      { label: 'てっぺんを取る（危ない）', run: g => {
+        if (Math.random() < 0.5) { const rel = g.rollRelic(['legendary', 'epic']); g.giveRelic(rel); return `見事に取った！ <b>${rel.name}</b> を手に入れた。`; }
+        const n = Math.min(2, g.p.hp - 1); if (n > 0) g.hurtPlayer(n, true); g.p.coins += 6; return `塔が崩れた！ グラスの雨。${n > 0 ? `ハートを${n}つ失った。` : ''}破片の中にコインが6枚。`;
+      } },
+      { label: '下のほうのグラスを1つだけ', run: g => { g.p.coins += 4; return 'そっと1つ抜いた。底にコインが4枚。'; } },
+      { label: '見るだけにする', run: () => '美しい塔だ。崩すのはもったいない。' },
+    ],
   },
 ];
 

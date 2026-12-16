@@ -20,6 +20,7 @@
         <div id="coins"></div>
         <div id="ess"></div>
       </div>
+      <div id="skill"><div id="skFill"></div><span id="skName"></span></div>
       <div id="elems"></div>
     </div>
     <div id="floorLabel"></div>
@@ -40,6 +41,7 @@
       <p class="jp">ネオン・シェイカー</p>
       <p class="lead">魔力の雫を3つシェイクしてカクテルを作り、魔弾に効果をつけて撃ちまくるローグライト・シューター。</p>
       <div class="btns">
+        <button id="bCont" class="big hide">続きから</button>
         <button id="bStart" class="big">開店する（はじめから）</button>
         <button id="bDaily">本日のスペシャル</button>
         <button id="bCard">常連カード</button>
@@ -59,8 +61,8 @@
       <ul class="how">
         <li><b>WASD / 矢印</b> 移動　<b>マウス</b> 照準　<b>左クリック長押し</b> 射撃</li>
         <li><b>Space / 右クリック</b> ダッシュ（無敵時間あり）　<b>F</b> オート射撃の切替</li>
-        <li><b>E</b> フィールド・シェイカー（部屋クリア後）　<b>Esc / P</b> 一時停止とビルド確認　<b>M</b> 音のオンオフ</li>
-        <li><b>ゲームパッド</b>：左スティック 移動／右スティック 照準＋射撃／A・LB ダッシュ／X シェイカー／Y オート射撃／Start 一時停止</li>
+        <li><b>Q</b> バーテンダーの必殺技（敵を倒してゲージをためる）　<b>E</b> フィールド・シェイカー（部屋クリア後）　<b>Esc / P</b> 一時停止とビルド確認　<b>M</b> 音のオンオフ</li>
+        <li><b>ゲームパッド</b>：左スティック 移動／右スティック 照準＋射撃／A・LB ダッシュ／B 必殺技／X シェイカー／Y オート射撃／Start 一時停止</li>
         <li>敵は<b>エッセンス</b>（炎・氷・雷・毒・虚の5色の雫）を落とす。<b>敵の足元の輪の色</b>が、その敵が落とす雫の色。</li>
         <li>雫を<b>3つ混ぜてカクテル</b>にすると、魔弾にその属性が乗る。フロアの合間のバーのほか、部屋をクリアして扉が開いたら<b>E キー</b>でその場で調合できる。</li>
         <li>同じ敵に違う属性が重なると<b>化学反応</b>が起きる（炎＋氷＝蒸気爆発、氷＋雷＝超電導、炎＋毒＝引火 など）。1色を極めるか、混ぜて反応を狙うか。</li>

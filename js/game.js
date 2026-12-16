@@ -22,18 +22,18 @@ const Game = (() => {
       s: { dmg: 10, dmgMul: 1, rate: 3.4, rateMul: 1, shotSpeed: 520, range: 0.72, size: 5, count: 1, spread: 0.17, pierce: 0, bounce: 0, homing: 0,
         crit: 0.05, critMul: 2, speed: 235, maxHp: diff.startHp, magnet: 70, dashCd: 0.9, dashInv: 0.26, coinMul: 1, coinBonus: 0, backShot: 0, split: 0, explode: 0,
         orbitals: 0, ringEvery: 0, lifeKills: 0, inacc: 0, elemPow: 1, invMul: 1, clearOnHit: 0, fractal: 0, greed: 0, reactMul: 1, reactCd: 1, syrup: 0,
-        block: 0, rush: 0, blood: 0, mixHeal: 0, chainPlus: 0, tipMul: 1, philo: 0, dashErase: 0, revive: 0, curse: 1 },
+        skMul: 1, skKeep: 0, skTip: 0, block: 0, rush: 0, blood: 0, mixHeal: 0, chainPlus: 0, tipMul: 1, philo: 0, dashErase: 0, revive: 0, curse: 1 },
       el: { fire: 0, ice: 0, volt: 0, venom: 0, void: 0 },
       ess: { fire: 0, ice: 0, volt: 0, venom: 0, void: 0 },
       rec: {}, mixes: [], relics: [], coins: 0, reacts: {},
       fireT: 0, shotN: 0, dashT: 0, dashCdT: 0, dashDir: [0, 0], dashHit: new Set(), inv: 0,
-      kills: 0, bosses: 0, elites: 0, hits: 0, route: [], rerolls: 0, look: CHARS[0].look, lifeCount: 0, saves: 0, trailT: 0, stormT: 0, novaT: 0, afterimg: [],
+      kills: 0, bosses: 0, elites: 0, hits: 0, route: [], sk: 0, buffT: 0, skBossT: 0, rerolls: 0, look: CHARS[0].look, lifeCount: 0, saves: 0, trailT: 0, stormT: 0, novaT: 0, afterimg: [],
     };
   }
   const R = id => (p.rec[id] || 0);
   const st = {
     dmg: () => p.s.dmg * p.s.dmgMul * (1 + 0.08 * p.el.fire) * Math.pow(1.35, R('eclipse')) * (1 + 0.12 * p.s.blood * Math.max(0, p.s.maxHp - p.hp)) * (p.s.greed ? 1 + 0.01 * Math.floor(p.coins / 10) : 1),
-    rate: () => p.s.rate * p.s.rateMul * (1 + 0.08 * p.el.volt) * (p.s.rush && room && room.t < 8 && (room.state === 'fight' || room.state === 'bossfight') ? 1 + 0.6 * p.s.rush : 1),
+    rate: () => (p.buffT > 0 ? 1.8 : 1) * p.s.rate * p.s.rateMul * (1 + 0.08 * p.el.volt) * (p.s.rush && room && room.t < 8 && (room.state === 'fight' || room.state === 'bossfight') ? 1 + 0.6 * p.s.rush : 1),
     count: () => p.s.count + Math.floor(p.el.void / 2),
     homing: () => p.s.homing + p.el.void * 0.9,
     pierce: () => p.s.pierce + 2 * R('plasma'),
@@ -484,6 +484,7 @@ const Game = (() => {
     e.dead = true;
     if (e.boss) { bossDefeated(e); return; }
     p.kills++; if (e.elite) p.elites++;
+    p.sk = Math.min(skNeed(), p.sk + (e.elite ? 3 : 1));
     const ek = Save.data.stats.ek = Save.data.stats.ek || {}; ek[e.type] = (ek[e.type] || 0) + 1;
     burst(e.x, e.y, e.color, e.elite ? 40 : 18, 260, 0.6, 3.5);
     Audio.S.kill();
@@ -881,7 +882,23 @@ const Game = (() => {
     if (dl) setTimeout(() => UI.banner(`本日のスペシャル：${MUTS[dl.mut].name}`, MUTS[dl.mut].desc, 2.2), 300);
     UI.openBar('intro', startFloor);
   }
+  function saveCkpt() {
+    const sp = JSON.parse(JSON.stringify(p, (k, v) => (k === 'dashHit' || k === 'afterimg') ? undefined : v));
+    Save.data.ckpt = { cfg: runCfg, charId, floor, loop, p: sp, runTime, t: Date.now() }; Save.write();
+  }
+  function clearCkpt() { if (Save.data.ckpt) { delete Save.data.ckpt; Save.write(); } }
+  function resume() {
+    const c = Save.data.ckpt; if (!c) return;
+    runCfg = c.cfg; charId = c.charId; floor = c.floor; loop = c.loop; runTime = c.runTime || 0; time = 0;
+    diff = makeDiff(DIFFS[runCfg.d], runCfg.heat, runCfg.daily && runCfg.daily.mut);
+    p = Object.assign(newPlayer(), c.p, { dashHit: new Set(), afterimg: [] });
+    input.auto = !!Save.data.settings.auto;
+    UI.relics(p);
+    UI.openBar('resume', startFloor);
+  }
+  api.resume = resume;
   function startFloor() {
+    saveCkpt();
     roomIdx = 0; shopVisited = false; floorBoss = pick(FLOORS[floor].bosses); p.route = [];
     bg = Draw.makeBg(W, H, FLOORS[floor], WALL);
     mode = 'play';
@@ -919,7 +936,7 @@ const Game = (() => {
         UI.modal({ title: loop ? `おかわり ${loop}杯目 クリア！` : '閉店まで守りきった！', noteHTML: `<span class="rank" style="color:${rc}">${rank}</span> 被弾 ${p.hits}回　ラスト・オーダーを倒した。チップ +${tips}（所持 ${Save.data.tips}）`, body: UI.runSummary(p, runTime, floor, loop),
           buttons: [
             { label: 'おかわり（敵を強くして続ける）', cls: 'big', fn: () => { UI.close(); loop++; floor = 0; UI.openBar('loop', startFloor); } },
-            { label: '閉店する（タイトルへ）', fn: () => { UI.close(); toTitle(); } },
+            { label: '閉店する（タイトルへ）', fn: () => { UI.close(); clearCkpt(); toTitle(); } },
           ] });
       }, true);
       return;
@@ -952,7 +969,7 @@ const Game = (() => {
     const reached = floor + loop * 4 + 1;
     if (reached > Save.data.best) Save.data.best = reached;
     Save.data.kills += p.kills; Save.write();
-    recordRun(false);
+    recordRun(false); clearCkpt();
     const tips = payTips(false);
     setTimeout(() => {
       UI.hud(false);
@@ -967,8 +984,8 @@ const Game = (() => {
   function pause() {
     if (mode !== 'play') return;
     mode = 'modal';
-    UI.modal({ title: '一時停止', body: UI.buildView(p), wide: true,
-      buttons: [{ label: '再開', cls: 'go', fn: () => { UI.close(); mode = 'play'; } }, { label: '設定', fn: () => UI.settings(() => { mode = 'play'; pause(); }) }, { label: 'あきらめてタイトルへ', fn: () => { UI.close(); toTitle(); } }] });
+    UI.modal({ title: '一時停止', note: `中断すると、次はこのフロア（B${floor + 1}F）の最初から再開できる。`, body: UI.buildView(p), wide: true,
+      buttons: [{ label: '再開', cls: 'go', fn: () => { UI.close(); mode = 'play'; } }, { label: '設定', fn: () => UI.settings(() => { mode = 'play'; pause(); }) }, { label: '中断してタイトルへ', fn: () => { UI.close(); toTitle(); } }, { label: 'あきらめる', fn: () => { if (!confirm('この挑戦をあきらめますか？')) return; UI.close(); recordRun(false); clearCkpt(); toTitle(); } }] });
   }
 
   // ---------- tutorial (first runs) ----------
@@ -978,6 +995,7 @@ const Game = (() => {
     { id: 'drop', text: '色つきのしずく＝エッセンス。バーで3つ混ぜてカクテルにする', pad: null, when: () => pickups.some(k => k.kind === 'ess') },
     { id: 'field', text: '部屋をクリアしたら E でその場でシェイク（フィールドシェイカー）', pad: '部屋をクリアしたら X でその場でシェイク', when: () => room.state === 'clear' && ESS_IDS.reduce((a, k) => a + p.ess[k], 0) >= 3 },
     { id: 'door', text: '扉のアイコンで次の部屋の種類がわかる。上のルート表示で残り部屋を確認', pad: null, when: () => room.state === 'clear' && room.doors.length > 1 },
+    { id: 'skill', text: '技ゲージが満タン！ Q で必殺技（バーテンダーごとに違う）', pad: '技ゲージが満タン！ B ボタンで必殺技', when: () => p.sk >= skNeed() },
     { id: 'barrel', text: '赤い樽は撃つと爆発する。敵を巻き込もう（近くにいると自分も痛い）', pad: null, when: () => room.pillars.some(o => o.barrel) && room.t > 1.5 },
     { id: 'ice', text: '氷の床では自分は滑って速くなり、敵は凍えて遅くなる（氷の反応も起きる）', pad: null, when: () => (room.haz || []).some(h => h.k === 'ice') && room.t > 1.5 },
     { id: 'coil', text: '黄色い線が光ったら、テスラコイルの放電が来る。敵もしびれる', pad: null, when: () => (room.haz || []).some(h => h.k === 'coil') && room.t > 1.2 },
@@ -1013,6 +1031,8 @@ const Game = (() => {
   function update(dt) {
     time += dt; runTime += dt;
     achT -= dt; if (achT <= 0) { achT = 1; achCheck(); }
+    if (p.buffT > 0) { p.buffT -= dt; p.dashCdT = Math.min(p.dashCdT, 0.12); if (Math.random() < 0.4) particle(p.x, p.y + 6, rand(-30, 30), rand(-60, -20), '#7dff6a', 0.4, 2.5); }
+    if (boss && room.state !== 'won') { p.skBossT += dt; if (p.skBossT > 1.3) { p.skBossT = 0; p.sk = Math.min(skNeed(), p.sk + 1); } }
     tutorial(dt);
     if (shake > 0) shake = Math.max(0, shake - dt * 30);
     // player movement
@@ -1033,7 +1053,7 @@ const Game = (() => {
       if (R('warp')) for (const e of enemies) if (!e.dead && !p.dashHit.has(e.id) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + 16) { p.dashHit.add(e.id); bolt(p.x, p.y - 30, e.x, e.y, '#c070ff'); damage(e, (20 + 5 * p.el.volt) * R('warp') * st.pow(), false, '#c070ff'); }
       if (p.dashT <= 0 && R('mint')) { for (let i = 0; i < 12 * R('mint'); i++) { const a = i * 6.283 / (12 * R('mint')); pb.push({ x: p.x, y: p.y, vx: Math.cos(a) * 420, vy: Math.sin(a) * 420, r: 5, dmg: st.dmg() * 0.8, life: 0.5, pierce: 1, bounce: 0, homing: 0, hit: [], gen: 1, frac: 0, kind: 'mint' }); } Audio.S.freeze(); }
     } else {
-      const ice = p.onIce ? 1.3 : 1; p.onIce = false;
+      const ice = (p.onIce ? 1.3 : 1) * (p.buffT > 0 ? 1.3 : 1); p.onIce = false;
       p.x += mx * p.s.speed * ice * dt; p.y += my * p.s.speed * ice * dt;
       if (ice > 1 && p.moving && Math.random() < 0.3) particle(p.x, p.y + 8, -mx * 60, -my * 60, '#bdf3ff', 0.3, 2);
       if ((input.right || k.Space || pad.dash) && p.dashCdT <= 0) {
@@ -1154,7 +1174,7 @@ const Game = (() => {
     for (const h of holes) {
       h.t -= dt; h.tick -= dt;
       for (const e of enemies) { if (e.dead || e.boss) continue; const dx = h.x - e.x, dy = h.y - e.y, d = Math.hypot(dx, dy); if (d < h.r && d > 4) { e.x += dx / d * 160 * dt; e.y += dy / d * 160 * dt; } }
-      if (h.tick <= 0) { h.tick = 0.25; for (const e of enemies) if (!e.dead && Math.hypot(e.x - h.x, e.y - h.y) < h.r * 0.6 + e.r) damage(e, (4 + p.el.void * 2) * st.pow(), false, '#c070ff', false); }
+      if (h.tick <= 0) { h.tick = 0.25; for (const e of enemies) if (!e.dead && Math.hypot(e.x - h.x, e.y - h.y) < h.r * 0.6 + e.r) damage(e, (h.big ? st.dmg() * 0.8 : (4 + p.el.void * 2)) * st.pow(), false, '#c070ff', false); }
       if (Math.random() < 0.6) { const a = Math.random() * 6.283; particle(h.x + Math.cos(a) * h.r, h.y + Math.sin(a) * h.r, -Math.cos(a) * h.r * 2, -Math.sin(a) * h.r * 2, '#c070ff', 0.45, 2.5); }
     }
     holes = holes.filter(h => h.t > 0);
@@ -1406,10 +1426,37 @@ const Game = (() => {
     } else if (mode === 'play') {
       if (edge(9)) pause();
       if (edge(2)) openField();
+      if (edge(1)) useSkill();
       if (edge(3)) { input.auto = !input.auto; UI.banner(input.auto ? 'オート射撃 ON' : 'オート射撃 OFF', '', 0.8); }
     }
     pad.prev = gp.buttons.map(b => b.pressed || b.value > 0.5);
   }
+  const skNeed = () => Math.max(4, Math.round(SKILLS[charId].need * p.s.skMul));
+  api.skNeed = () => p ? skNeed() : 1;
+  function useSkill() {
+    if (mode !== 'play' || transition || UI.blocking() || !room) return;
+    const S = SKILLS[charId]; if (p.sk < skNeed()) { Audio.S.deny(); return; }
+    p.sk = skNeed() * p.s.skKeep;
+    if (p.s.skTip) { p.coins += 6 * p.s.skTip; if (p.hp < p.s.maxHp) { p.hp++; Audio.S.heal(); } } addShake(8); UI.banner(S.name, '', 0.9);
+    const a = p.aim;
+    if (charId === 'mina') {
+      for (let i = 0; i < 24; i++) { const b = i * 6.283 / 24; pb.push({ x: p.x, y: p.y, vx: Math.cos(b) * 520, vy: Math.sin(b) * 520, r: 7, dmg: st.dmg() * 1.5, life: 0.9, pierce: 1, bounce: 0, homing: 0, hit: [], gen: 1, frac: 0 }); }
+      ring(p.x, p.y, 120, '#38f0ff', 0.4); Audio.S.shake();
+    } else if (charId === 'jin') {
+      pb.push({ x: p.x + Math.cos(a) * 20, y: p.y + Math.sin(a) * 20, vx: Math.cos(a) * 760, vy: Math.sin(a) * 760, r: 22, dmg: st.dmg() * 10, life: 1.6, pierce: 99, bounce: 0, homing: 0, hit: [], gen: 1, frac: 0, kind: 'fireball' });
+      burst(p.x, p.y, '#ff6a3d', 30, 300, 0.5, 4); Audio.S.boom();
+    } else if (charId === 'soda') {
+      p.buffT = 5; burst(p.x, p.y, '#7dff6a', 30, 260, 0.5); Audio.S.dash();
+    } else if (charId === 'luna') {
+      const x = clamp(input.mx, WALL + 40, W - WALL - 40), y = clamp(input.my, WALL + 40, H - WALL - 40);
+      holes.push({ x, y, t: 3.2, max: 3.2, r: 170, tick: 0, big: true }); Audio.S.zap();
+    } else if (charId === 'noir') {
+      for (const b of eb) burst(b.x, b.y, '#ffc83d', 2, 80, 0.3); eb = [];
+      for (const e of enemies) if (!e.dead && !e.boss) e.frozen = 3;
+      p.inv = Math.max(p.inv, 2); ring(p.x, p.y, 400, '#ffc83d', 0.6); Audio.S.freeze();
+    }
+  }
+  api.useSkill = useSkill;
   function openField() { if (mode === 'play' && !transition && room && room.state === 'clear' && !UI.blocking()) { input.down = false; UI.openBar(null, () => { mode = 'play'; }, false, true); } }
 
   // ---------- input ----------
@@ -1424,6 +1471,7 @@ const Game = (() => {
     if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); }
     if (e.code === 'KeyF' && mode === 'play') { input.auto = !input.auto; UI.banner(input.auto ? 'オート射撃 ON' : 'オート射撃 OFF', '', 0.8); }
     if (e.code === 'KeyE') openField();
+    if (e.code === 'KeyQ') useSkill();
     if (e.code === 'KeyM') { const m = Audio.toggle(); if (mode === 'play') UI.banner(m ? '消音' : '音あり', '', 0.7); }
   });
   window.addEventListener('keyup', e => { input.keys[e.code] = false; });

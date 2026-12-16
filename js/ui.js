@@ -93,6 +93,8 @@ const UI = (() => {
       $('elems').innerHTML = ESS_IDS.filter(k => p.el[k] > 0).map(k => `<span class="el" style="color:${ESS[k].color}">${ESS[k].name} Lv${p.el[k]}</span>`).join('') +
         Object.entries(p.rec).map(([id, n]) => { const r = RECIPES.find(x => x.id === id); return `<span class="el" style="color:#ffc83d">★${esc(r.name)}${n > 1 ? '×' + n : ''}</span>`; }).join('');
     }
+    { const S = SKILLS[Game.charId], k = Math.min(1, p.sk / Game.skNeed()), el = $('skill');
+      if (el.dataset.k !== String(k)) { el.dataset.k = k; el.classList.toggle('ready', k >= 1); $('skFill').style.width = `${k * 100}%`; $('skName').textContent = k >= 1 ? `${S.name}　［Q / Ⓑ］` : S.name; } }
     if (boss) $('bossFill').style.width = `${Math.max(0, boss.hp / boss.maxHp) * 100}%`;
   }
   function relics(p) {
@@ -263,7 +265,7 @@ const UI = (() => {
   function chooseChar(done, back) {
     const d = Save.data;
     modal({ title: 'バーテンダーを選ぶ', note: 'まだのバーテンダーは、タイトルの「常連カード」でチップを使って解放できる。', wide: true,
-      body: `<div class="cards">${CHARS.map(c => { const own = !!d.chars[c.id]; return `<button class="card" data-c="${c.id}" ${own ? '' : 'aria-disabled="true"'} style="border-color:${c.look.band}66;${own ? '' : 'opacity:.45'}"><div class="nm" style="color:${c.look.band}">${esc(c.name)}　<span class="rr">${esc(c.role)}</span></div><div class="ds">${esc(c.desc)}</div>${own ? '' : `<div class="pr">${c.cost < 0 ? esc(c.cond) : `チップ ${c.cost} で解放`}</div>`}</button>`; }).join('')}</div>`,
+      body: `<div class="cards">${CHARS.map(c => { const own = !!d.chars[c.id]; return `<button class="card" data-c="${c.id}" ${own ? '' : 'aria-disabled="true"'} style="border-color:${c.look.band}66;${own ? '' : 'opacity:.45'}"><div class="nm" style="color:${c.look.band}">${esc(c.name)}　<span class="rr">${esc(c.role)}</span></div><div class="ds">${esc(c.desc)}</div><div class="ds" style="color:#ffc83d">技：${esc(SKILLS[c.id].name)}　${esc(SKILLS[c.id].desc)}</div>${own ? '' : `<div class="pr">${c.cost < 0 ? esc(c.cond) : `チップ ${c.cost} で解放`}</div>`}</button>`; }).join('')}</div>`,
       buttons: [{ label: 'もどる', fn: back }] });
     $('mBody').querySelectorAll('[data-c]').forEach(el => el.onclick = () => { if (!d.chars[el.dataset.c]) { Audio.S.deny(); return; } done(el.dataset.c); });
     const last = $('mBody').querySelector(`[data-c="${d.lastChar || 'mina'}"]`); if (last) last.focus();
@@ -275,6 +277,9 @@ const UI = (() => {
     $('title').classList.remove('hide');
     const d = Save.data;
     const cb = Object.entries(d.clearsBy || {}).filter(([, n]) => n).map(([k, n]) => `${DIFFS[k].name} ${n}回`).join('・');
+    const ck = d.ckpt;
+    $('bCont').classList.toggle('hide', !ck);
+    if (ck) { const c = CHAR_BY_ID[ck.charId]; $('bCont').textContent = `続きから（${c ? c.name : ''}・B${ck.floor + 1}F${ck.loop ? ` +${ck.loop}` : ''}）`; }
     const today = (d.daily || {})[todayKey()];
     $('bDaily').textContent = today ? `本日のスペシャル（${fmtFloor(today.fl, today.lp, today.won)}）` : '本日のスペシャル ★NEW';
     $('records').innerHTML = `<b style="color:#ffc83d">チップ ${d.tips}</b>${d.heatMax ? `　<b style="color:#ff6a3d">ラストコール Lv${d.heatMax} 解放</b>` : ''}<br>` + (d.runs ? `${cb ? 'クリア：' + cb + '<br>' : ''}最高到達 B${((d.best - 1) % 4) + 1}F${d.best > 4 ? ` +${Math.floor((d.best - 1) / 4)}` : ''}　/　クリア ${d.clears}回　/　発見レシピ ${d.found.length}/${RECIPES.length}　/　挑戦 ${d.runs}回` : '最初の一杯をどうぞ。');
@@ -342,6 +347,7 @@ const UI = (() => {
     const cl = CHAR_LINES[Game.charId];
     if (cl && key === 'intro') lines.push(cl.intro);
     if (cl && /^after/.test(key)) lines.splice(1, 0, cl.after);
+    if (cl && cl.ending && key === 'ending') lines.splice(lines.length - 1, 0, cl.ending);
     li = 0; say(lines[0]);
     Audio.music(4);
     if (!barOpen) { barOpen = true; barLoop(); }

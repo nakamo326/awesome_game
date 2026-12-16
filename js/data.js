@@ -27,6 +27,11 @@ const RECIPES = [
   { id: 'spark',    ing: ['ice', 'volt', 'volt'], name: 'ネオン・スパーク', desc: '稲妻の連鎖数+2、連鎖ダメージ+50%。', hint: '雷二つに氷。看板のネオンみたいに弾ける。' },
   { id: 'nova',     ing: ['fire', 'ice', 'void'], name: 'スーパーノヴァ', desc: '7秒ごとに自分を中心に大爆発。', hint: '炎と氷を虚で包む。星が最後に光るときの味。' },
   { id: 'eclipse',  ing: ['fire', 'void', 'void'], name: 'エクリプス', desc: '弾が大きくなり、ダメージ+35%。', hint: '虚二つに炎。太陽を飲みこむ夜の味。' },
+  { id: 'sunrise',  ing: ['fire', 'fire', 'ice'], name: 'サンライズ', desc: '部屋に入ってから4秒間、ダメージ+70%。', hint: '炎二つに氷をひとかけ。夜明けの一杯は最初が肝心。' },
+  { id: 'glacier',  ing: ['ice', 'ice', 'volt'], name: 'グレイシャー', desc: '凍った敵を倒すと必殺技ゲージ+2、コイン+1。凍結時間+50%。', hint: '氷二つに雷。氷河を割る音がする。' },
+  { id: 'thunder',  ing: ['venom', 'volt', 'volt'], name: 'サンダーヘッド', desc: '毒を受けた敵が倒れると、近くの敵3体へ稲妻が走る。', hint: '雷二つに毒。嵐の前の、ねっとりした空気。' },
+  { id: 'abyss',    ing: ['venom', 'void', 'void'], name: 'アビス', desc: 'ブラックホールが長く残り、消えた跡に毒沼を残す。', hint: '虚二つに毒。底の見えない深い一杯。' },
+  { id: 'mirage',   ing: ['fire', 'volt', 'void'], name: 'ミラージュ', desc: 'ダッシュすると、その場に幻影が残って2.5秒間撃ち続ける。', hint: '炎・雷・虚を一つずつ。揺らめく影が、もう一人のきみ。' },
 ];
 const recipeKey = arr => arr.slice().sort().join('+');
 const RECIPE_BY_KEY = Object.fromEntries(RECIPES.map(r => [recipeKey(r.ing), r]));

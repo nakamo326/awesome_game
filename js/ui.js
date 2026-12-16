@@ -114,7 +114,7 @@ const UI = (() => {
       const nodes = []; for (let i = 0; i <= ROOMS_PER_FLOOR; i++) { const t = rt[i], last = i === rt.length - 1; const info = i === ROOMS_PER_FLOOR ? ROOM_TYPES.boss : t ? ROOM_TYPES[t] : null; nodes.push(`<i class="node${last ? ' cur' : ''}${t ? '' : ' fut'}" style="${info ? `color:${info.color};border-color:${info.color}` : ''}">${info ? info.ic : ''}</i>`); }
       $('floorLabel').innerHTML = `<div>B${floor + 1}F ${esc(FLOORS[floor].name)}${loop ? ` +${loop}` : ''}</div><div class="route">${nodes.join('<i class="lnk"></i>')}</div>`;
       $('elems').innerHTML = ESS_IDS.filter(k => p.el[k] > 0).map(k => `<span class="el" style="color:${ESS[k].color}">${ESS[k].name} Lv${p.el[k]}</span>`).join('') +
-        Object.entries(p.rec).map(([id, n]) => { const r = RECIPES.find(x => x.id === id); return `<span class="el" style="color:#ffc83d">★${esc(r.name)}${n > 1 ? '×' + n : ''}</span>`; }).join('');
+        (() => { const ent = Object.entries(p.rec), shown = ent.slice(-4); return shown.map(([id, n]) => { const r = RECIPES.find(x => x.id === id); return r ? `<span class="el" style="color:#ffc83d">★${esc(r.name)}${n > 1 ? '×' + n : ''}</span>` : ''; }).join('') + (ent.length > 4 ? `<span class="el" style="color:#ffc83d">★ほか${ent.length - 4}（P で確認）</span>` : ''); })();
     }
     { const S = SKILLS[Game.charId], k = Math.min(1, p.sk / Game.skNeed()), el = $('skill');
       if (el.dataset.k !== String(k)) { el.dataset.k = k; el.classList.toggle('ready', k >= 1); $('skFill').style.width = `${k * 100}%`; $('skName').textContent = k >= 1 ? `${S.name}　［${keyName(Save.data.settings.keys.skill)} / Ⓑ］` : S.name; } }

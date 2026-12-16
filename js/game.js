@@ -32,7 +32,7 @@ const Game = (() => {
   }
   const R = id => (p.rec[id] || 0);
   const st = {
-    dmg: () => p.s.dmg * p.s.dmgMul * (1 + 0.08 * p.el.fire) * Math.pow(1.35, R('eclipse')) * (1 + 0.12 * p.s.blood * Math.max(0, p.s.maxHp - p.hp)) * (p.s.greed ? 1 + 0.01 * Math.floor(p.coins / 10) : 1),
+    dmg: () => (R('sunrise') && room && room.t < 4 && room.state !== 'clear' ? 1 + 0.7 * R('sunrise') : 1) * p.s.dmg * p.s.dmgMul * (1 + 0.08 * p.el.fire) * Math.pow(1.35, R('eclipse')) * (1 + 0.12 * p.s.blood * Math.max(0, p.s.maxHp - p.hp)) * (p.s.greed ? 1 + 0.01 * Math.floor(p.coins / 10) : 1),
     rate: () => (p.buffT > 0 ? 1.8 : 1) * p.s.rate * p.s.rateMul * (1 + 0.08 * p.el.volt) * (p.s.rush && room && room.t < 8 && (room.state === 'fight' || room.state === 'bossfight') ? 1 + 0.6 * p.s.rush : 1),
     count: () => p.s.count + Math.floor(p.el.void / 2),
     homing: () => p.s.homing + p.el.void * 0.9,
@@ -177,6 +177,7 @@ const Game = (() => {
 
   function enterRoom(type) {
     if (p.route.length > ROOMS_PER_FLOOR) p.route = [];
+    p.decoys = [];
     p.route.push(type);
     enemies = []; pb = []; eb = []; pickups = []; areas = []; holes = []; bolts = []; spawns = []; warns = []; boss = null;
     room = { type, state: 'fight', waves: [], wave: 0, doors: [], pillars: makePillars(type), t: 0 };
@@ -391,7 +392,7 @@ const Game = (() => {
     if (L.fire) { e.burn = 3; e.burnDps = Math.max(e.burnDps, (3 * L.fire + dmg * 0.12) * pow); }
     if (L.ice) {
       e.slow = 1.5; e.slowAmt = Math.min(0.6, 0.15 * L.ice);
-      if (L.ice >= 3 && Math.random() < Math.min(0.5, 0.05 * L.ice * pow) * (e.boss ? 0.3 : 1)) { e.frozen = e.boss ? 0.45 : 1.3; Audio.S.freeze(); burst(e.x, e.y, '#bdf3ff', 8, 120, 0.4); }
+      if (L.ice >= 3 && Math.random() < Math.min(0.5, 0.05 * L.ice * pow) * (e.boss ? 0.3 : 1)) { e.frozen = (e.boss ? 0.45 : 1.3) * (R('glacier') ? 1.5 : 1); Audio.S.freeze(); burst(e.x, e.y, '#bdf3ff', 8, 120, 0.4); }
     }
     if (L.volt) { e.shock = 2.5; if (Math.random() < Math.min(0.8, 0.12 * L.volt * pow)) chain(e, dmg * 0.55 * pow * (1 + 0.5 * R('spark')), 1 + Math.floor(L.volt / 2) + p.s.chainPlus + 2 * R('spark')); }
     if (L.venom) { e.poison = 4; e.pstacks = Math.min((5 * L.venom + 3) * (R('nightshade') ? 2 : 1), e.pstacks + 1 + R('aurora')); }
@@ -479,7 +480,7 @@ const Game = (() => {
     for (const e of enemies) if (!e.dead && e !== skip && Math.hypot(e.x - x, e.y - y) < r + e.r) damage(e, dmg, false, color);
     addShake(3); Audio.S.boom();
   }
-  function hole(x, y) { holes.push({ x, y, t: 1.4, max: 1.4, r: 105, tick: 0 }); }
+  function hole(x, y) { const t = R('abyss') ? 1.4 * (1 + 0.8 * R('abyss')) : 1.4; holes.push({ x, y, t, max: t, r: 105, tick: 0, abyss: !!R('abyss') }); }
 
   function kill(e) {
     if (e.dead) return;
@@ -503,6 +504,8 @@ const Game = (() => {
     if (el.fire >= 3 && e.burn > 0) explode(e.x, e.y, 55 + el.fire * 5, 10 * el.fire * st.pow(), '#ff6a3d', e);
     if (el.ice >= 3 && e.frozen > 0) { for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; pb.push({ x: e.x, y: e.y, vx: Math.cos(a) * 420, vy: Math.sin(a) * 420, r: 4, dmg: st.dmg() * 0.6, life: 0.4, pierce: 1, bounce: 0, homing: 0, hit: [e.id], gen: 1, frac: 0, kind: 'shard' }); } burst(e.x, e.y, '#bdf3ff', 14, 200, 0.5); }
     if (el.venom >= 3 && e.poison > 0) areas.push({ x: e.x, y: e.y, r: 50 + el.venom * 4, t: 3, max: 3, kind: 'poison', tick: 0 });
+    if (R('glacier') && e.frozen > 0) { p.sk = Math.min(skNeed(), p.sk + 2 * R('glacier')); p.coins += R('glacier'); }
+    if (R('thunder') && e.poison > 0) { const near = enemies.filter(o => !o.dead && o !== e).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y)).slice(0, 3 * R('thunder')); for (const o of near) { bolt(e.x, e.y, o.x, o.y, '#ffe14a'); damage(o, st.dmg() * 1.6 * st.pow(), false, '#ffe14a'); o.shock = Math.max(o.shock || 0, 1); } if (near.length) Audio.S.zap(); }
     if (R('lotus')) for (let i = 0; i < 3 * R('lotus'); i++) { const a = Math.random() * 6.283; pb.push({ x: e.x, y: e.y, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, r: 5, dmg: st.dmg() * 0.8, life: 1.4, pierce: 0, bounce: 0, homing: 6, hit: [e.id], gen: 1, frac: 0, kind: 'wisp' }); }
     if (e.split) for (let i = 0; i < 2; i++) { const m = makeEnemy('mini', e.x + rand(-10, 10), e.y + rand(-10, 10)); m.vx = rand(-200, 200); m.vy = rand(-200, 200); }
     if (e.type === 'bomber') explode(e.x, e.y, 80, 30 + floor * 10, '#ffd23f', e);
@@ -1081,6 +1084,16 @@ const Game = (() => {
   function update(dt) {
     time += dt; runTime += dt;
     tickTimers(dt);
+    if (p.decoys && p.decoys.length) {
+      for (const q of p.decoys) {
+        q.t -= dt; q.ft -= dt;
+        if (q.ft <= 0) {
+          let tgt = null, nd = 420; for (const e of enemies) { if (e.dead || e.air) continue; const d = Math.hypot(e.x - q.x, e.y - q.y); if (d < nd) { nd = d; tgt = e; } }
+          if (tgt) { q.ft = 1 / (st.rate() * 0.7); const a = Math.atan2(tgt.y - q.y, tgt.x - q.x); pb.push({ x: q.x, y: q.y, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, r: 5, dmg: st.dmg() * 0.7 * R('mirage'), life: 0.8, pierce: 0, bounce: 0, homing: 0, hit: [], gen: 1, frac: 0, kind: 'wisp' }); } else q.ft = 0.1;
+        }
+      }
+      p.decoys = p.decoys.filter(q => q.t > 0);
+    }
     achT -= dt; if (achT <= 0) { achT = 1; achCheck(); }
     if (p.buffT > 0) { p.buffT -= dt; p.dashCdT = Math.min(p.dashCdT, 0.12); if (Math.random() < 0.4) particle(p.x, p.y + 6, rand(-30, 30), rand(-60, -20), '#7dff6a', 0.4, 2.5); }
     if (boss && room.state !== 'won') { p.skBossT += dt; if (p.skBossT > 1.3) { p.skBossT = 0; p.sk = Math.min(skNeed(), p.sk + 1); } }
@@ -1111,6 +1124,7 @@ const Game = (() => {
       if ((input.right || k[KB.dash] || pad.dash) && p.dashCdT <= 0) {
         const d = ml > 0.2 ? [mx / ml, my / ml] : [Math.cos(p.aim), Math.sin(p.aim)];
         p.dashDir = d; p.dashT = 0.16; p.dashCdT = st.dashCd(); p.inv = Math.max(p.inv, p.s.dashInv); p.dashHit.clear(); Audio.S.dash();
+        if (R('mirage')) { p.decoys = (p.decoys || []).filter(q => q.t > 0).slice(-2); p.decoys.push({ x: p.x, y: p.y, t: 2.5, ft: 0 }); }
       }
     }
     p.x = clamp(p.x, WALL + 10, W - WALL - 10); p.y = clamp(p.y, WALL + 10, H - WALL - 12);
@@ -1229,6 +1243,7 @@ const Game = (() => {
       if (h.tick <= 0) { h.tick = 0.25; for (const e of enemies) if (!e.dead && Math.hypot(e.x - h.x, e.y - h.y) < h.r * 0.6 + e.r) damage(e, (h.big ? st.dmg() * 0.8 : (4 + p.el.void * 2)) * st.pow(), false, '#c070ff', false); }
       if (Math.random() < 0.6) { const a = Math.random() * 6.283; particle(h.x + Math.cos(a) * h.r, h.y + Math.sin(a) * h.r, -Math.cos(a) * h.r * 2, -Math.sin(a) * h.r * 2, '#c070ff', 0.45, 2.5); }
     }
+    for (const h of holes) if (h.t <= 0 && h.abyss) areas.push({ x: h.x, y: h.y, r: 80, t: 3, max: 3, kind: 'poison', tick: 0 });
     holes = holes.filter(h => h.t > 0);
     enemies = enemies.filter(e => !e.dead);
 
@@ -1351,6 +1366,7 @@ const Game = (() => {
     // player
     for (const a of p.afterimg) { ctx.globalAlpha = a.t * 2; ctx.fillStyle = '#38f0ff'; ctx.beginPath(); ctx.arc(a.x, a.y - 4, 10, 0, 7); ctx.fill(); }
     ctx.globalAlpha = 1;
+    for (const q of p.decoys || []) { ctx.globalAlpha = 0.35 + 0.15 * Math.sin(time * 12); Draw.player(ctx, { ...p, x: q.x, y: q.y }, time); ctx.globalAlpha = 1; }
     if (mode !== 'dead' && !(p.inv > 0 && Math.floor(time * 20) % 2 && p.dashT <= 0)) Draw.player(ctx, p, time);
     // orbitals + bullets (additive)
     ctx.globalCompositeOperation = 'lighter';

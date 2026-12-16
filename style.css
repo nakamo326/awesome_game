@@ -57,7 +57,7 @@ ul.how b{color:var(--gold)}
 .esc{display:flex;align-items:center;gap:.25em;font-weight:800;text-shadow:0 0 4px #000}
 .drop{width:.9em;height:1.1em;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;display:inline-block;box-shadow:0 0 8px currentColor}
 #floorLabel{position:absolute;right:1.2cqw;top:1cqw;text-align:right;font-family:"DotGothic16",monospace;color:#e9e1ff;text-shadow:0 0 6px #000}
-#elems{display:flex;gap:.6cqw;flex-wrap:wrap}
+#elems{display:flex;gap:.6cqw;flex-wrap:wrap;max-width:26cqw}
 .el{display:flex;align-items:center;gap:.3em;background:#0009;border:1px solid #fff2;border-radius:6px;padding:.1em .45em;font-weight:800;font-size:.85em}
 #relicBar{position:absolute;left:1.2cqw;bottom:1cqw;right:1.2cqw;display:flex;gap:.4cqw;flex-wrap:wrap-reverse;pointer-events:auto}
 .ricon{width:2.6cqw;height:2.6cqw;min-width:20px;min-height:20px;display:grid;place-items:center;border-radius:6px;background:#0b0816e0;border:2px solid;font-size:1.05em;line-height:1;cursor:help}

@@ -11,8 +11,23 @@ const Save = (() => {
   data.settings = Object.assign({ bgm: 0.6, sfx: 0.8, shake: 1, nums: true, auto: false, glyph: true, flash: true }, data.settings);
   data.settings.keys = Object.assign({ ...DEFAULT_KEYS }, data.settings.keys);
   const fresh = () => ({ found: [], reacts: [], best: 0, clears: 0, runs: 0, kills: 0, clearsBy: {}, settings: { bgm: 0.6, sfx: 0.8, shake: 1, nums: true, auto: false, glyph: true, flash: true, keys: { ...DEFAULT_KEYS } }, tips: 0, tipsTotal: 0, perks: {}, chars: { mina: true }, ach: {}, stats: {} });
-  return { data, write() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* ignore */ } },
-    reset() { for (const k of Object.keys(data)) delete data[k]; Object.assign(data, fresh()); this.write(); } };
+  let ok = false;
+  try { localStorage.setItem(KEY + '.t', '1'); localStorage.removeItem(KEY + '.t'); ok = true; } catch (e) { ok = false; }
+  return { data, ok, write() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* ignore */ } },
+    reset() { for (const k of Object.keys(data)) delete data[k]; Object.assign(data, fresh()); this.write(); },
+    exportCode() { return 'NS1:' + btoa(unescape(encodeURIComponent(JSON.stringify(data)))); },
+    parseCode(v) {
+      v = (v || '').replace(/\s+/g, '');
+      if (!v.startsWith('NS1:')) return null;
+      try { const o = JSON.parse(decodeURIComponent(escape(atob(v.slice(4))))); return o && typeof o === 'object' && Array.isArray(o.found) && typeof o.tips === 'number' ? o : null; } catch (e) { return null; }
+    },
+    load(o) {
+      const f = fresh();
+      for (const k of Object.keys(data)) delete data[k];
+      Object.assign(data, f, o);
+      data.settings = Object.assign(f.settings, o.settings || {}); data.settings.keys = Object.assign({ ...DEFAULT_KEYS }, (o.settings || {}).keys);
+      this.write();
+    } };
 })();
 
 // ---------- achievements ----------
@@ -260,6 +275,22 @@ const UI = (() => {
   }
 
   // ---------- settings ----------
+  function transfer(back) {
+    const code = Save.exportCode();
+    modal({ title: '記録の引っ越し', note: '別のブラウザや端末（PC とスマホなど）に記録を移せる。書き出したコードを、移したい先の「読み込み」に貼りつける。', wide: true,
+      body: `<div class="sec">書き出し（この端末の記録）</div><textarea id="xOut" class="xcode" readonly rows="3">${code}</textarea><div class="sec">読み込み</div><textarea id="xIn" class="xcode" rows="3" placeholder="ここにコードを貼りつける（NS1: で始まる文字列）"></textarea>`,
+      buttons: [{ label: 'もどる', cls: 'go', fn: back },
+        { label: 'コードをコピー', fn: () => {
+          const fall = () => { try { $('xOut').select(); document.execCommand('copy'); toast('コピーした', '移したい先で「読み込み」に貼りつける'); } catch (e) { toast('コピーできなかった', 'コードを選んで手でコピーしてください'); } };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(() => toast('コピーした', '移したい先で「読み込み」に貼りつける'), fall); else fall();
+        } },
+        { label: '読み込む', fn: () => {
+          const o = Save.parseCode($('xIn').value);
+          if (!o) { Audio.S.deny(); toast('読み込めない', 'コードが正しくないようです'); return; }
+          ask('記録を読み込む', `今の記録は、読み込んだ記録（チップ ${o.tips}・クリア ${o.clears || 0}回）で上書きされます。よろしいですか？`, () => { Save.load(o); Audio.setVol(Save.data.settings.bgm, Save.data.settings.sfx); toast('読み込んだ', `チップ ${Save.data.tips}`); back(); }, () => transfer(back), '上書きする');
+        } }] });
+    $('xOut').onclick = () => $('xOut').select();
+  }
   function settings(back) {
     const st = Save.data.settings;
     const row = (id, label, v) => `<label class="set"><span>${label}</span><input type="range" id="${id}" min="0" max="100" step="5" value="${Math.round(v * 100)}"><b id="${id}V">${Math.round(v * 100)}%</b></label>`;
@@ -268,7 +299,7 @@ const UI = (() => {
       body: row('sBgm', 'BGM', st.bgm) + row('sSfx', '効果音', st.sfx) + row('sShake', '画面の揺れ', st.shake) + chk('sNums', 'ダメージ数字を表示', st.nums) + chk('sAuto', 'オート射撃を最初からON', st.auto) + chk('sGlyph', '属性を記号でも表示（▲◆ϟ●✦）', st.glyph) + chk('sFlash', '被弾時の画面フラッシュ（OFFで弱める）', st.flash) +
         `<div class="keys"><div class="sec">キー設定（クリックして新しいキーを押す。矢印キーでの移動はいつでも使える）</div>${Object.keys(DEFAULT_KEYS).map(a => `<button class="kb" data-a="${a}"><span>${KEY_LABELS[a]}</span><b>${keyName(st.keys[a])}</b></button>`).join('')}<button class="kb" id="kReset"><span>初期設定に戻す</span></button></div>` +
         `<p class="note">ゲームパッド：左スティック 移動／右スティック 照準と射撃／A・LB ダッシュ／B 必殺技／X シェイカー／Y オート射撃／Start 一時停止。メニューは十字キーで選んで A で決定。</p>`,
-      buttons: [{ label: 'もどる', cls: 'go', fn: back }, { label: 'フルスクリーン', fn: () => { const el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); } }, { label: '記録を消す', fn: () => ask('記録を消す', 'すべての記録（チップ・解放・実績・レシピ帳・中断データ）を消します。元に戻せません。', () => { Save.reset(); Audio.setVol(Save.data.settings.bgm, Save.data.settings.sfx); toast('記録を消した', 'はじめからどうぞ'); settings(back); }, () => settings(back), '消す') }, { label: 'チュートリアルをもう一度', fn: () => { Save.data.stats.tut = {}; Save.write(); toast('チュートリアル', '次のプレイでヒントがもう一度出る'); } }] });
+      buttons: [{ label: 'もどる', cls: 'go', fn: back }, { label: 'フルスクリーン', fn: () => { const el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); } }, { label: '記録を消す', fn: () => ask('記録を消す', 'すべての記録（チップ・解放・実績・レシピ帳・中断データ）を消します。元に戻せません。', () => { Save.reset(); Audio.setVol(Save.data.settings.bgm, Save.data.settings.sfx); toast('記録を消した', 'はじめからどうぞ'); settings(back); }, () => settings(back), '消す') }, { label: 'チュートリアルをもう一度', fn: () => { Save.data.stats.tut = {}; Save.write(); toast('チュートリアル', '次のプレイでヒントがもう一度出る'); } }, { label: '記録の引っ越し', fn: () => transfer(() => settings(back)) }] });
     const upd = () => {
       st.bgm = $('sBgm').value / 100; st.sfx = $('sSfx').value / 100; st.shake = $('sShake').value / 100; st.nums = $('sNums').checked; st.auto = $('sAuto').checked; st.glyph = $('sGlyph').checked; st.flash = $('sFlash').checked;
       ['sBgm', 'sSfx', 'sShake'].forEach(id => $(id + 'V').textContent = $(id).value + '%');
@@ -333,7 +364,7 @@ const UI = (() => {
     $('bRush').disabled = !d.clears;
     $('bRush').textContent = !d.clears ? 'ボスラッシュ（1回クリアで解放）' : rb ? `ボスラッシュ（最速 ${Math.floor(rb / 60)}:${String(rb % 60).padStart(2, '0')}）` : 'ボスラッシュ ★NEW';
     $('bDaily').textContent = today ? `本日のスペシャル（${fmtFloor(today.fl, today.lp, today.won)}）` : '本日のスペシャル ★NEW';
-    $('records').innerHTML = `<b style="color:#ffc83d">チップ ${d.tips}</b>${d.heatMax ? `　<b style="color:#ff6a3d">ラストコール Lv${d.heatMax} 解放</b>` : ''}<br>` + (d.runs ? `${cb ? 'クリア：' + cb + '<br>' : ''}${d.best ? `最高到達 B${((d.best - 1) % 4) + 1}F${d.best > 4 ? ` +${Math.floor((d.best - 1) / 4)}` : ''}　/　` : ''}クリア ${d.clears}回　/　発見レシピ ${d.found.length}/${RECIPES.length}　/　挑戦 ${d.runs}回` : '最初の一杯をどうぞ。');
+    $('records').innerHTML = (Save.ok ? '' : '<span style="color:#ff6a3d">※ このページでは記録が保存されない。設定の「記録の引っ越し」で書き出せる。</span><br>') + `<b style="color:#ffc83d">チップ ${d.tips}</b>${d.heatMax ? `　<b style="color:#ff6a3d">ラストコール Lv${d.heatMax} 解放</b>` : ''}<br>` + (d.runs ? `${cb ? 'クリア：' + cb + '<br>' : ''}${d.best ? `最高到達 B${((d.best - 1) % 4) + 1}F${d.best > 4 ? ` +${Math.floor((d.best - 1) / 4)}` : ''}　/　` : ''}クリア ${d.clears}回　/　発見レシピ ${d.found.length}/${RECIPES.length}　/　挑戦 ${d.runs}回` : '最初の一杯をどうぞ。');
   }
   function compendium() {
     const S = Save.data.stats, rs = S.rel || {}, ek = S.ek || {}, bk = S.bossKilled || [], ss = S.sets || {};

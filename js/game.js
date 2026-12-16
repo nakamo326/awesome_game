@@ -1642,6 +1642,7 @@ const Game = (() => {
   window.addEventListener('mouseup', e => { if (e.button === 0) input.down = false; if (e.button === 2) input.right = false; });
   cv.addEventListener('contextmenu', e => e.preventDefault());
   window.addEventListener('keydown', e => {
+    if (e.target && /^(TEXTAREA|INPUT)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
     input.keys[e.code] = true;
     if (UI.capturing()) return;
     const KB = Save.data.settings.keys;

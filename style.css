@@ -207,3 +207,4 @@ body.touchUI #wrap{cursor:auto}
   .panel h2,#mTitle{font-size:20px;margin:0 0 4px}
   button{min-height:36px;padding:.4em .9em}
 }
+.xcode{width:100%;box-sizing:border-box;background:#0b0816;color:#d8cff3;border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.4 monospace;resize:vertical;word-break:break-all;user-select:text;-webkit-user-select:text}

@@ -11,7 +11,7 @@ const Game = (() => {
   let mode = 'title';        // title | play | modal | bar | dead
   let floor = 0, loop = 0, roomIdx = 0, room = null;
   let enemies = [], pb = [], eb = [], pickups = [], parts = [], texts = [], areas = [], holes = [], bolts = [], spawns = [], warns = [];
-  let bg = null, time = 0, shake = 0, hitstop = 0, shopVisited = false, runTime = 0;
+  let bg = null, time = 0, shake = 0, hitstop = 0, slow = 0, shopVisited = false, runTime = 0;
   let boss = null, eid = 1, transition = null, diff = DIFFS.rock, charId = 'mina', floorBoss = 'grog';
   const input = { keys: {}, mx: W / 2, my: H / 2, down: false, right: false, auto: false };
 
@@ -109,6 +109,56 @@ const Game = (() => {
     return waves;
   }
 
+  // floor gimmicks: barrels (F1), ice patches (F2), tesla coils (F3), all of them on F4
+  function freeSpot(r, tries = 30) {
+    for (let k = 0; k < tries; k++) {
+      const x = rand(120, W - 120), y = rand(110, H - 170);
+      if (Math.hypot(x - W / 2, y - (H - 100)) < 150) continue;
+      if (room.pillars.some(o => Math.hypot(o.x - x, o.y - y) < o.r + r + 30)) continue;
+      return { x, y };
+    }
+    return null;
+  }
+  function makeHazards(type) {
+    const hz = [];
+    if (type !== 'combat' && type !== 'elite') return hz;
+    const f = floor === 3 ? pick([0, 1, 2]) : floor;
+    if (f === 0) { const n = 1 + Math.floor(rand(0, 3)); for (let i = 0; i < n; i++) { const s = freeSpot(18); if (s) room.pillars.push({ ...s, r: 16, barrel: true, hp: 30 + 12 * floor }); } }
+    if (f === 1) { const n = 2 + Math.floor(rand(0, 2)); for (let i = 0; i < n; i++) { const s = freeSpot(70); if (s) hz.push({ k: 'ice', ...s, r: rand(60, 85) }); } }
+    if (f === 2) {
+      for (let i = 0; i < 12; i++) {
+        const a = freeSpot(20), b = freeSpot(20); if (!a || !b) continue;
+        const d = Math.hypot(a.x - b.x, a.y - b.y); if (d < 220 || d > 520) continue;
+        hz.push({ k: 'coil', a, b, t: rand(0, 2), cyc: 3.4 }); room.pillars.push({ x: a.x, y: a.y, r: 13, coil: true }, { x: b.x, y: b.y, r: 13, coil: true }); break;
+      }
+    }
+    return hz;
+  }
+  function segDist(px, py, a, b) { const vx = b.x - a.x, vy = b.y - a.y, u = clamp(((px - a.x) * vx + (py - a.y) * vy) / (vx * vx + vy * vy), 0, 1); return Math.hypot(px - a.x - vx * u, py - a.y - vy * u); }
+  function barrelBoom(o) {
+    room.pillars = room.pillars.filter(q => q !== o);
+    explode(o.x, o.y, 115, 40 + st.dmg() * 4, '#ff8a3d', null);
+    burst(o.x, o.y, '#ffb347', 30, 320, 0.6, 4); addShake(8);
+    if (Math.hypot(p.x - o.x, p.y - o.y) < 105) hurtPlayer(1);
+  }
+  function updateHazards(dt) {
+    if (!room.haz) return;
+    for (const h of room.haz) {
+      if (h.k === 'ice') {
+        if (Math.hypot(p.x - h.x, p.y - h.y) < h.r) p.onIce = true;
+        for (const e of enemies) if (!e.dead && !e.boss && !e.air && Math.hypot(e.x - h.x, e.y - h.y) < h.r) { e.slow = Math.max(e.slow || 0, 0.25); e.slowAmt = Math.max(e.slowAmt || 0, 0.45); }
+      } else if (h.k === 'coil') {
+        h.t += dt; const ph = h.t % h.cyc;
+        if (ph > h.cyc - 1.1 && ph < h.cyc - 0.35) warns.push({ line: true, x: h.a.x, y: h.a.y, a: Math.atan2(h.b.y - h.a.y, h.b.x - h.a.x), len: Math.hypot(h.b.x - h.a.x, h.b.y - h.a.y), t: dt * 1.5, color: '#ffe14a' });
+        if (ph >= h.cyc - 0.35) {
+          if (!h.zapped) { h.zapped = true; Audio.S.zap(); for (let i = 0; i < 3; i++) bolt(h.a.x, h.a.y, h.b.x, h.b.y, '#ffe14a'); }
+          else if (Math.random() < 0.5) bolt(h.a.x, h.a.y, h.b.x, h.b.y, '#fff7a0');
+          if (segDist(p.x, p.y, h.a, h.b) < 14) hurtPlayer(1);
+          for (const e of enemies) if (!e.dead && !e.boss && segDist(e.x, e.y, h.a, h.b) < e.r + 6 && !(e.coilHit > h.t - 0.4)) { e.coilHit = h.t; damage(e, 30 + st.dmg() * 2.5, false, '#ffe14a'); }
+        } else h.zapped = false;
+      }
+    }
+  }
   function makePillars(type) {
     const out = [];
     if (type !== 'combat' && type !== 'elite') return out;
@@ -129,6 +179,7 @@ const Game = (() => {
     p.route.push(type);
     enemies = []; pb = []; eb = []; pickups = []; areas = []; holes = []; bolts = []; spawns = []; warns = []; boss = null;
     room = { type, state: 'fight', waves: [], wave: 0, doors: [], pillars: makePillars(type), t: 0 };
+    room.haz = makeHazards(type);
     p.x = W / 2; p.y = H - 100; p.inv = Math.max(p.inv, 0.6);
     UI.bossBar(null);
     if (type === 'combat' || type === 'elite') {
@@ -151,6 +202,7 @@ const Game = (() => {
 
   function roomCleared() {
     room.state = 'clear';
+    if (runCfg.daily && runCfg.daily.mut === 'party') for (let i = 0; i < 2; i++) dropEss(W / 2 + rand(-60, 60), H / 2 + rand(-40, 40));
     Audio.S.clear();
     // vacuum pickups
     for (const k of pickups) k.vac = true;
@@ -205,7 +257,7 @@ const Game = (() => {
     if (t === 'treasure') offerRelics(null, '宝物庫：レリックを1つ選ぶ', makeDoors);
     else if (t === 'shop') openShop();
     else if (t === 'rest') {
-      const heal = Math.min(2, p.s.maxHp - p.hp); p.hp += heal; Audio.S.heal();
+      const heal = Math.max(0, Math.min(diff.rest || 2, p.s.maxHp - p.hp)); p.hp += heal; Audio.S.heal();
       mode = 'modal';
       UI.modal({ title: '休憩所', note: heal > 0 ? `ハートが${heal}つ回復した。` : 'ハートは満タンだ。かわりにコインを5枚拾った。', body: `<p class="evt">${esc(pick(STORY.rest))}</p>`,
         buttons: [{ label: '先へ進む', cls: 'go', fn: () => { if (heal <= 0) p.coins += 5; UI.close(); mode = 'play'; makeDoors(); } }] });
@@ -762,7 +814,7 @@ const Game = (() => {
     for (const x of eb) burst(x.x, x.y, b.color, 1, 60, 0.3);
     eb = []; boss = null; UI.bossBar(null);
     for (const e of enemies) if (!e.dead && e !== b) { e.dead = true; burst(e.x, e.y, e.color, 12, 200); }
-    hitstop = 0.25; addShake(18); Audio.S.boom();
+    hitstop = 0.25; slow = 1.4; addShake(18); Audio.S.boom();
     for (let i = 0; i < 6; i++) setTimeout(() => { if (mode === 'play') { explode(b.x + rand(-60, 60), b.y + rand(-60, 60), 70, 0, b.color, null); } }, i * 120);
     burst(b.x, b.y, b.color, 90, 520, 1.2, 5);
     dropCoins(b.x, b.y, 15 + floor * 5);
@@ -782,9 +834,21 @@ const Game = (() => {
 
   // ---------- run flow ----------
   const perk = id => Save.data.perks[id] || 0;
-  function newRun(d, c) {
-    if (d) diff = DIFFS[d];
+  let runCfg = { d: 'rock', heat: 0, daily: null };
+  function makeDiff(base, heat, mut) {
+    const d = Object.assign({}, base); d.rest = 2;
+    for (let i = 0; i < heat; i++) HEAT[i].fx(d);
+    if (mut === 'turbo') { d.spd *= 1.25; d.bspd *= 1.12; }
+    if (mut === 'vip') d.elite = 1;
+    if (mut === 'party') d.hp *= 1.2;
+    return d;
+  }
+  function newRun(d, c, opts) {
+    if (d) runCfg = { d, heat: (opts && opts.heat) || 0, daily: (opts && opts.daily) || null };
     if (c) charId = c;
+    const dl = runCfg.daily;
+    if (dl) charId = dl.char;
+    diff = makeDiff(DIFFS[runCfg.d], runCfg.heat, dl && dl.mut);
     p = newPlayer(); floor = 0; loop = 0; roomIdx = 0; shopVisited = false; runTime = 0; time = 0;
     const ch = CHAR_BY_ID[charId];
     p.s.maxHp += perk('spare'); p.hp = p.s.maxHp;
@@ -793,10 +857,20 @@ const Game = (() => {
     for (let i = 0; i < perk('regular'); i++) p.ess[pick(ESS_IDS)]++;
     p.coins += 10 * perk('jar'); p.rerolls = perk('reroll'); p.s.shopDisc = perk('discount');
     for (const id of p.startRelics || []) { const r = RELIC_BY_ID[id]; p.relics.push(id); r.apply(p); }
+    if (dl) {
+      for (const id of dl.relics) { const r = RELIC_BY_ID[id]; p.relics.push(id); r.apply(p); }
+      const m = dl.mut;
+      if (m === 'glass') { p.s.maxHp = 3; p.hp = 3; p.s.dmgMul *= 1.6; }
+      if (m === 'rich') { p.coins += 80; p.s.shopDisc -= 5; }
+      if (m === 'turbo') { p.s.speed *= 1.2; p.s.rateMul *= 1.2; }
+      if (m === 'vip') p.s.coinBonus += 1;
+      if (m === 'mono') { for (const k of ESS_IDS) p.ess[k] = 0; p.ess[dl.monoEl] = 6; }
+    }
     p.hp = Math.min(p.hp, p.s.maxHp);
     input.auto = !!Save.data.settings.auto;
     Save.data.runs++; Save.write();
     UI.relics(p);
+    if (dl) setTimeout(() => UI.banner(`本日のスペシャル：${MUTS[dl.mut].name}`, MUTS[dl.mut].desc, 2.2), 300);
     UI.openBar('intro', startFloor);
   }
   function startFloor() {
@@ -814,6 +888,14 @@ const Game = (() => {
     if (floor === 3) {
       Save.data.clears++; Save.data.clearsBy[diff.id] = (Save.data.clearsBy[diff.id] || 0) + 1;
       Ach.give({ soft: 'clearSoft', rock: 'clearRock', straight: 'clearStraight' }[diff.id]);
+      if (!loop && !runCfg.daily) {
+        const hm = Save.data.heatMax || 0;
+        if (runCfg.heat >= hm && hm < HEAT_MAX) { Save.data.heatMax = Math.min(HEAT_MAX, runCfg.heat + 1); setTimeout(() => UI.banner(`ラストコール Lv${Save.data.heatMax} 解放`, '強さを選ぶ画面で縛りを足せる'), 1200); }
+        if (runCfg.heat >= 4) Ach.give('heat4');
+        if (runCfg.heat >= 8) Ach.give('heat8');
+      }
+      if (runCfg.daily) Ach.give('daily');
+      recordRun(true);
       if (loop >= 1) Ach.give('loop1');
       if (runTime < 1200 && !loop) Ach.give('fast');
       if (['jin', 'soda', 'luna', 'noir'].includes(charId)) Ach.give(charId);
@@ -838,18 +920,28 @@ const Game = (() => {
   function payTips(won) {
     const prog = floor * 7 + roomIdx + loop * 28;
     const reacts = Object.values(p.reacts).reduce((a, b) => a + b, 0);
-    const mult = { soft: 0.7, rock: 1, straight: 1.5 }[diff.id];
+    const mult = { soft: 0.7, rock: 1, straight: 1.5 }[diff.id] * (1 + 0.15 * runCfg.heat) * (runCfg.daily ? 1.2 : 1);
     const t = Math.round((prog * 3 + p.kills * 0.15 + p.bosses * 15 + reacts * 0.05 + (won ? 40 : 0)) * mult * p.s.tipMul);
     Save.data.tips += t; Save.data.tipsTotal += t; Save.write();
     return t;
   }
   api.payTips = payTips;
+  function recordRun(won) {
+    const D = Save.data;
+    const prog = floor * 7 + roomIdx + loop * 28 + (won ? 7 : 0);
+    const h = { t: Date.now(), d: runCfg.d, heat: runCfg.heat, daily: runCfg.daily ? runCfg.daily.key : null, c: charId, fl: floor, lp: loop, won, kills: p.kills, time: Math.round(runTime), relics: p.relics.slice(-8), el: { ...p.el }, rec: Object.keys(p.rec) };
+    D.hist = [h, ...(D.hist || [])].slice(0, 10);
+    if (runCfg.daily) { D.daily = D.daily || {}; const k = runCfg.daily.key; if (!D.daily[k] || D.daily[k].prog < prog) D.daily[k] = { prog, fl: floor, lp: loop, won }; }
+    Save.write();
+  }
+  api.runCfg = () => runCfg;
   function gameOver() {
-    mode = 'dead';
+    mode = 'dead'; slow = 1.6;
     Audio.S.die();
     const reached = floor + loop * 4 + 1;
     if (reached > Save.data.best) Save.data.best = reached;
     Save.data.kills += p.kills; Save.write();
+    recordRun(false);
     const tips = payTips(false);
     setTimeout(() => {
       UI.hud(false);
@@ -873,6 +965,9 @@ const Game = (() => {
     { id: 'drop', text: '色つきのしずく＝エッセンス。バーで3つ混ぜてカクテルにする', pad: null, when: () => pickups.some(k => k.kind === 'ess') },
     { id: 'field', text: '部屋をクリアしたら E でその場でシェイク（フィールドシェイカー）', pad: '部屋をクリアしたら X でその場でシェイク', when: () => room.state === 'clear' && ESS_IDS.reduce((a, k) => a + p.ess[k], 0) >= 3 },
     { id: 'door', text: '扉のアイコンで次の部屋の種類がわかる。上のルート表示で残り部屋を確認', pad: null, when: () => room.state === 'clear' && room.doors.length > 1 },
+    { id: 'barrel', text: '赤い樽は撃つと爆発する。敵を巻き込もう（近くにいると自分も痛い）', pad: null, when: () => room.pillars.some(o => o.barrel) && room.t > 1.5 },
+    { id: 'ice', text: '氷の床では自分は滑って速くなり、敵は凍えて遅くなる（氷の反応も起きる）', pad: null, when: () => (room.haz || []).some(h => h.k === 'ice') && room.t > 1.5 },
+    { id: 'coil', text: '黄色い線が光ったら、テスラコイルの放電が来る。敵もしびれる', pad: null, when: () => (room.haz || []).some(h => h.k === 'coil') && room.t > 1.2 },
     { id: 'react', text: '違う属性を重ねると「化学反応」！ 敵のまわりの色つきリングが目印', pad: null, when: () => ESS_IDS.filter(k => p.el[k] > 0).length >= 2 && room.state === 'fight' },
   ];
   let tutT = 0;
@@ -925,7 +1020,9 @@ const Game = (() => {
       if (R('warp')) for (const e of enemies) if (!e.dead && !p.dashHit.has(e.id) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + 16) { p.dashHit.add(e.id); bolt(p.x, p.y - 30, e.x, e.y, '#c070ff'); damage(e, (20 + 5 * p.el.volt) * R('warp') * st.pow(), false, '#c070ff'); }
       if (p.dashT <= 0 && R('mint')) { for (let i = 0; i < 12 * R('mint'); i++) { const a = i * 6.283 / (12 * R('mint')); pb.push({ x: p.x, y: p.y, vx: Math.cos(a) * 420, vy: Math.sin(a) * 420, r: 5, dmg: st.dmg() * 0.8, life: 0.5, pierce: 1, bounce: 0, homing: 0, hit: [], gen: 1, frac: 0, kind: 'mint' }); } Audio.S.freeze(); }
     } else {
-      p.x += mx * p.s.speed * dt; p.y += my * p.s.speed * dt;
+      const ice = p.onIce ? 1.3 : 1; p.onIce = false;
+      p.x += mx * p.s.speed * ice * dt; p.y += my * p.s.speed * ice * dt;
+      if (ice > 1 && p.moving && Math.random() < 0.3) particle(p.x, p.y + 8, -mx * 60, -my * 60, '#bdf3ff', 0.3, 2);
       if ((input.right || k.Space || pad.dash) && p.dashCdT <= 0) {
         const d = ml > 0.2 ? [mx / ml, my / ml] : [Math.cos(p.aim), Math.sin(p.aim)];
         p.dashDir = d; p.dashT = 0.16; p.dashCdT = st.dashCd(); p.inv = Math.max(p.inv, p.s.dashInv); p.dashHit.clear(); Audio.S.dash();
@@ -951,6 +1048,7 @@ const Game = (() => {
 
     // room flow
     room.t += dt;
+    updateHazards(dt);
     if (room.state === 'fight') {
       const alive = enemies.filter(e => !e.dead).length;
       if (alive + spawns.length === 0 || (alive <= 1 && spawns.length === 0 && room.wave < room.waves.length - 1 && room.t > 2)) {
@@ -1004,7 +1102,7 @@ const Game = (() => {
       let wall = false;
       if (b.x < WALL || b.x > W - WALL) { wall = true; if (b.bounce > 0) { b.vx *= -1; b.x = clamp(b.x, WALL, W - WALL); } }
       if (b.y < WALL || b.y > H - WALL) { wall = true; if (b.bounce > 0) { b.vy *= -1; b.y = clamp(b.y, WALL, H - WALL); } }
-      for (const o of room.pillars) { const dx = b.x - o.x, dy = b.y - o.y, d = Math.hypot(dx, dy); if (d < o.r + b.r) { wall = true; if (b.bounce > 0) { const nx = dx / d, ny = dy / d, dot = b.vx * nx + b.vy * ny; b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny; b.x = o.x + nx * (o.r + b.r + 1); b.y = o.y + ny * (o.r + b.r + 1); } } }
+      for (const o of room.pillars) { const dx = b.x - o.x, dy = b.y - o.y, d = Math.hypot(dx, dy); if (d < o.r + b.r) { wall = true; if (o.barrel) { o.hp -= b.dmg; o.flash = 0.08; if (o.hp <= 0 && !o.gone) { o.gone = true; barrelBoom(o); } b.bounce = 0; } if (b.bounce > 0) { const nx = dx / d, ny = dy / d, dot = b.vx * nx + b.vy * ny; b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny; b.x = o.x + nx * (o.r + b.r + 1); b.y = o.y + ny * (o.r + b.r + 1); } } }
       if (wall) { if (b.bounce > 0) { b.bounce--; burst(b.x, b.y, '#ffffff', 3, 90, 0.2, 2); } else { b.life = 0; burst(b.x, b.y, '#ffffff', 4, 90, 0.2, 2); if (b.kind === 'fireball') explode(b.x, b.y, 95, b.dmg * 1.2, '#ff6a3d', null); } }
       if (b.life <= 0) { if (!wall && R('horizon') && b.gen === 0 && holes.length < 4 + R('horizon') * 2 && Math.random() < 0.3) hole(b.x, b.y); continue; }
       for (const e of enemies) {
@@ -1093,8 +1191,29 @@ const Game = (() => {
 
     // doors
     if (room.state === 'clear') for (const d of room.doors) drawDoor(d);
+    // ice patches
+    for (const h of room.haz || []) if (h.k === 'ice') {
+      const g = ctx.createRadialGradient(h.x, h.y, 4, h.x, h.y, h.r); g.addColorStop(0, '#bdf3ff55'); g.addColorStop(0.8, '#6fd8ff33'); g.addColorStop(1, '#6fd8ff00');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(h.x, h.y, h.r, h.r * 0.8, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#ffffff22'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(h.x - h.r * 0.5, h.y - 6); ctx.lineTo(h.x + h.r * 0.3, h.y + 10); ctx.moveTo(h.x - 10, h.y - h.r * 0.4); ctx.lineTo(h.x + 14, h.y + h.r * 0.3); ctx.stroke();
+    }
     // pillars
     for (const o of room.pillars) {
+      if (o.coil) {
+        ctx.fillStyle = '#0008'; ctx.beginPath(); ctx.ellipse(o.x, o.y + 10, 14, 6, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#3a3550'; ctx.fillRect(o.x - 8, o.y - 18, 16, 28);
+        ctx.strokeStyle = '#ffe14a'; ctx.lineWidth = 2; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(o.x - 9, o.y - 12 + i * 6); ctx.lineTo(o.x + 9, o.y - 9 + i * 6); ctx.stroke(); }
+        Draw.glowAt(ctx, '#ffe14a', o.x, o.y - 22, 12); ctx.fillStyle = '#fff7a0'; ctx.beginPath(); ctx.arc(o.x, o.y - 22, 5, 0, 7); ctx.fill();
+        continue;
+      }
+      if (o.barrel) {
+        ctx.fillStyle = '#0008'; ctx.beginPath(); ctx.ellipse(o.x, o.y + o.r * 0.8, o.r, o.r * 0.4, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = o.flash > 0 ? '#fff' : '#b8321f'; ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r * 0.85, o.r, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#ffd23f'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', o.x, o.y + 5);
+        ctx.strokeStyle = '#5a140a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(o.x, o.y - o.r * 0.55, o.r * 0.8, o.r * 0.2, 0, 0, 7); ctx.stroke();
+        if (o.flash > 0) o.flash -= 1 / 60;
+        continue;
+      }
       ctx.fillStyle = '#0008'; ctx.beginPath(); ctx.ellipse(o.x, o.y + o.r * 0.7, o.r, o.r * 0.4, 0, 0, 7); ctx.fill();
       ctx.fillStyle = '#4a2f1a'; ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r, o.r * 1.05, 0, 0, 7); ctx.fill();
       ctx.strokeStyle = '#2a170a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(o.x, o.y - o.r * 0.45, o.r * 0.95, o.r * 0.22, 0, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.ellipse(o.x, o.y + o.r * 0.45, o.r * 0.95, o.r * 0.22, 0, 0, 7); ctx.stroke();
@@ -1131,13 +1250,13 @@ const Game = (() => {
     for (const k of pickups) {
       const bob = Math.sin(time * 6 + k.x) * 2;
       if (k.kind === 'coin') { ctx.fillStyle = '#ffd86a'; ctx.beginPath(); ctx.ellipse(k.x, k.y + bob, 4 * Math.abs(Math.cos(time * 5 + k.x)) + 1, 4.5, 0, 0, 7); ctx.fill(); }
-      else if (k.kind === 'ess') { ctx.fillStyle = ESS[k.ess].color; ctx.beginPath(); ctx.moveTo(k.x, k.y + bob - 9); ctx.quadraticCurveTo(k.x + 7, k.y + bob, k.x, k.y + bob + 6); ctx.quadraticCurveTo(k.x - 7, k.y + bob, k.x, k.y + bob - 9); ctx.fill(); ctx.fillStyle = '#fff9'; ctx.beginPath(); ctx.arc(k.x - 1.5, k.y + bob, 1.5, 0, 7); ctx.fill(); }
+      else if (k.kind === 'ess') { ctx.fillStyle = ESS[k.ess].color; ctx.beginPath(); ctx.moveTo(k.x, k.y + bob - 9); ctx.quadraticCurveTo(k.x + 7, k.y + bob, k.x, k.y + bob + 6); ctx.quadraticCurveTo(k.x - 7, k.y + bob, k.x, k.y + bob - 9); ctx.fill(); ctx.fillStyle = '#fff9'; ctx.beginPath(); ctx.arc(k.x - 1.5, k.y + bob, 1.5, 0, 7); ctx.fill(); if (Save.data.settings.glyph) { ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(GLYPH[k.ess], k.x, k.y + bob - 12); } }
       else { drawHeart(k.x, k.y + bob, 7, '#ff4f7a'); }
     }
     // enemies
     const sorted = enemies.slice().sort((a, b) => a.y - b.y);
     for (const e of sorted) {
-      if (!e.boss && e.elem) { ctx.strokeStyle = ESS[e.elem].color; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.ellipse(e.x, e.y + e.r * 0.85, e.r * 0.95 + 2, e.r * 0.38 + 2, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+      if (!e.boss && e.elem) { ctx.strokeStyle = ESS[e.elem].color; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.ellipse(e.x, e.y + e.r * 0.85, e.r * 0.95 + 2, e.r * 0.38 + 2, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; if (Save.data.settings.glyph) { ctx.fillStyle = ESS[e.elem].color; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(GLYPH[e.elem], e.x + e.r + 6, e.y + e.r * 0.85 + 4); } }
       if (e.boss) Draw.boss(ctx, e, time, p.x, p.y);
       else { ctx.globalAlpha = e.alpha === undefined ? 1 : Math.max(0.1, e.alpha); Draw.enemy(ctx, e, time, p.x, p.y); ctx.globalAlpha = 1; }
       if (e.affix) { const a = AFFIXES[e.affix]; ctx.font = 'bold 12px "M PLUS Rounded 1c", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText(a.name, e.x, e.y - e.r - 16); ctx.fillStyle = a.color; ctx.fillText(a.name, e.x, e.y - e.r - 16); }
@@ -1237,6 +1356,7 @@ const Game = (() => {
   function frame(now) {
     let dt = Math.min(1 / 30, (now - lastT) / 1000); lastT = now;
     pollPad();
+    if (slow > 0) { slow -= dt; dt *= 0.3; }
     if (mode === 'title') time += dt;
     if (mode === 'play' && !transition && !UI.blocking()) {
       if (hitstop > 0) hitstop -= dt; else update(dt);
@@ -1314,6 +1434,9 @@ const Game = (() => {
     god: () => { p.s.maxHp = 99; p.hp = 99; },
     door: i => { if (room.doors[i]) goDoor(room.doors[i]); },
     give: id => giveRelic(RELIC_BY_ID[id]),
+    hz: () => ({ barrels: room.pillars.filter(o => o.barrel).length, ice: (room.haz || []).filter(h => h.k === 'ice').length, coil: (room.haz || []).filter(h => h.k === 'coil').length, pillars: room.pillars.length }),
+    barrel: () => { const o = room.pillars.find(q => q.barrel); if (!o) return null; const n0 = room.pillars.length; pb.push({ x: o.x, y: o.y + o.r + 8, vx: 0, vy: -400, r: 5, dmg: 999, life: 1, pierce: 0, bounce: 0, homing: 0, hit: [], gen: 0, frac: 0 }); return { n0 }; },
+    room: (fl, type) => { floor = fl; bg = Draw.makeBg(W, H, FLOORS[floor], WALL); enterRoom(type || 'combat'); },
     forceBoss: (fl, k) => { floor = fl; floorBoss = k; bg = Draw.makeBg(W, H, FLOORS[floor], WALL); mode = 'play'; enterRoom('boss'); },
     spawnMix: list => { for (const t of list) queueSpawn(t); room.state = 'fight'; room.waves = [[]]; room.wave = 0; },
     ents: () => ({ p: [p.x, p.y], e: enemies.map(e => [e.x, e.y]), b: eb.map(b => [b.x, b.y]) }),

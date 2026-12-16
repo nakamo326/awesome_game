@@ -3,7 +3,7 @@ const Save = (() => {
   const KEY = 'neonShaker.v1';
   let data = { found: [], reacts: [], best: 0, clears: 0, runs: 0, kills: 0, clearsBy: {}, settings: {}, tips: 0, tipsTotal: 0, perks: {}, chars: { mina: true }, ach: {}, stats: {} };
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) data = Object.assign(data, s); } catch (e) { /* storage unavailable */ }
-  data.settings = Object.assign({ bgm: 0.6, sfx: 0.8, shake: 1, nums: true, auto: false }, data.settings);
+  data.settings = Object.assign({ bgm: 0.6, sfx: 0.8, shake: 1, nums: true, auto: false, glyph: true }, data.settings);
   return { data, write() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* ignore */ } } };
 })();
 
@@ -24,7 +24,7 @@ const UI = (() => {
   const $ = id => document.getElementById(id);
   const hudEl = $('hud');
   let sig = '', relicSig = '';
-  const dropHTML = k => `<i class="drop" style="background:${ESS[k].color};color:${ESS[k].color}"></i>`;
+  const dropHTML = k => `<i class="drop" style="background:${ESS[k].color};color:${ESS[k].color}">${Save.data.settings.glyph ? `<b class="gl">${GLYPH[k]}</b>` : ''}</i>`;
   const heartSVG = (fill, c = '#ff4f7a') => `<svg class="heart" viewBox="0 0 20 18"><path d="M10 17C2 11 0 7.5 0 5A5 5 0 0 1 10 3a5 5 0 0 1 10 2c0 2.5-2 6-10 12z" fill="${fill ? c : '#0008'}" stroke="${c}" stroke-width="1.5"/></svg>`;
 
   const overlays = ['modal', 'bar', 'book', 'how', 'title'];
@@ -49,6 +49,32 @@ const UI = (() => {
     modal({ title: '実績', note: `${got} / ${ACHS.length} 達成　―　達成するとチップがもらえる。`, wide: true,
       body: `<div id="bookList">${ACHS.map(a => { const g = !!Save.data.ach[a.id]; return `<div class="rec${g ? '' : ' un'}"><div class="nm">${g ? '★ ' : ''}${esc(a.name)}</div><div class="ds">${esc(a.desc)}</div><div class="ds" style="color:#ffc83d">チップ ${a.tips}</div></div>`; }).join('')}</div>`,
       buttons: [{ label: 'もどる', cls: 'go', fn: back }] });
+  }
+  function fmtFloor(fl, lp, won) { return won ? `クリア${lp ? ` +${lp}` : ''}` : `B${fl + 1}F${lp ? ` +${lp}` : ''}`; }
+  function history(back) {
+    const H = Save.data.hist || [];
+    const rows = H.map(h => {
+      const c = CHAR_BY_ID[h.c]; const dt = new Date(h.t);
+      const els = ESS_IDS.filter(k => h.el[k]).map(k => `<span style="color:${ESS[k].color}">${ESS[k].name}${h.el[k]}</span>`).join(' ');
+      const rel = h.relics.map(id => RELIC_BY_ID[id]).filter(Boolean).map(r => `<span style="color:${RARITY[r.r].color}" title="${esc(r.name)}">${r.ic}</span>`).join('');
+      const rec = h.rec.map(id => RECIPES.find(r => r.id === id)).filter(Boolean).map(r => esc(r.name)).join('・');
+      return `<div class="hrow${h.won ? ' won' : ''}"><div class="hl"><b style="color:${c ? c.look.band : '#fff'}">${esc(c ? c.name : h.c)}</b><span>${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}</span></div>
+        <div class="hm"><b>${fmtFloor(h.fl, h.lp, h.won)}</b>　${esc(DIFFS[h.d].name)}${h.heat ? `　<span style="color:#ff6a3d">LC${h.heat}</span>` : ''}${h.daily ? '　<span style="color:#ffc83d">スペシャル</span>' : ''}<br><small>${h.kills}体　${Math.floor(h.time / 60)}分${h.time % 60}秒</small></div>
+        <div class="hb">${els || '<small>属性なし</small>'}<br><span class="hrel">${rel}</span>${rec ? `<br><small>★${rec}</small>` : ''}</div></div>`;
+    }).join('');
+    modal({ title: 'これまでの挑戦', note: '直近10回。勝っても負けても、どんなビルドだったかが残る。', wide: true,
+      body: rows ? `<div class="hist">${rows}</div>` : '<p class="note">まだ記録がない。</p>', buttons: [{ label: 'もどる', cls: 'go', fn: back }] });
+  }
+  function dailyView(start, back) {
+    const sp = dailySpec(); const c = CHAR_BY_ID[sp.char]; const m = MUTS[sp.mut];
+    const best = (Save.data.daily || {})[sp.key];
+    const rel = sp.relics.map(id => RELIC_BY_ID[id]).map(r => `<div class="dRel" style="border-color:${RARITY[r.r].color}"><b style="color:${RARITY[r.r].color}">${r.ic} ${esc(r.name)}</b><br><small>${esc(r.desc)}</small></div>`).join('');
+    modal({ title: `本日のスペシャル　${sp.key}`, note: '日付で決まる一周。バーテンダーと初期レリックと特別ルールは全員共通（未解放のバーテンダーも使える）。難易度はオン・ザ・ロック。チップ1.2倍。', wide: true,
+      body: `<div class="daily"><div class="dRule"><div class="nm" style="color:#ffc83d">${esc(m.name)}</div><div class="ds">${esc(m.desc)}${sp.mut === 'mono' ? `（今日は<span style="color:${ESS[sp.monoEl].color}">${ESS[sp.monoEl].name}</span>）` : ''}</div></div>
+        <div class="dRule"><div class="nm" style="color:${c.look.band}">${esc(c.name)}　<span class="rr">${esc(c.role)}</span></div><div class="ds">${esc(c.desc)}</div></div>
+        <div class="dRels">${rel}</div>
+        <p class="note">今日の最高記録：${best ? `<b style="color:#ffc83d">${fmtFloor(best.fl, best.lp, best.won)}</b>` : 'まだ挑戦していない'}</p></div>`,
+      buttons: [{ label: '挑戦する', cls: 'big', fn: () => start(sp) }, { label: 'もどる', fn: back }] });
   }
   function hud(on) { hudEl.classList.toggle('hide', !on); }
   function hudTick(p, floor, roomIdx, loop, boss) {
@@ -194,15 +220,16 @@ const UI = (() => {
     const row = (id, label, v) => `<label class="set"><span>${label}</span><input type="range" id="${id}" min="0" max="100" step="5" value="${Math.round(v * 100)}"><b id="${id}V">${Math.round(v * 100)}%</b></label>`;
     const chk = (id, label, v) => `<label class="set"><span>${label}</span><input type="checkbox" id="${id}" ${v ? 'checked' : ''}></label>`;
     modal({ title: '設定', note: '変更はすぐに反映され、このブラウザに保存される。',
-      body: row('sBgm', 'BGM', st.bgm) + row('sSfx', '効果音', st.sfx) + row('sShake', '画面の揺れ', st.shake) + chk('sNums', 'ダメージ数字を表示', st.nums) + chk('sAuto', 'オート射撃を最初からON', st.auto) +
+      body: row('sBgm', 'BGM', st.bgm) + row('sSfx', '効果音', st.sfx) + row('sShake', '画面の揺れ', st.shake) + chk('sNums', 'ダメージ数字を表示', st.nums) + chk('sAuto', 'オート射撃を最初からON', st.auto) + chk('sGlyph', '属性を記号でも表示（▲◆ϟ●✦）', st.glyph) +
         `<p class="note">ゲームパッド：左スティック 移動／右スティック 照準と射撃／A・LB ダッシュ／X シェイカー／Start 一時停止。メニューは十字キーで選んで A で決定。</p>`,
-      buttons: [{ label: 'もどる', cls: 'go', fn: back }] });
+      buttons: [{ label: 'もどる', cls: 'go', fn: back }, { label: 'チュートリアルをもう一度', fn: () => { Save.data.stats.tut = {}; Save.write(); toast('チュートリアル', '次のプレイでヒントがもう一度出る'); } }] });
     const upd = () => {
-      st.bgm = $('sBgm').value / 100; st.sfx = $('sSfx').value / 100; st.shake = $('sShake').value / 100; st.nums = $('sNums').checked; st.auto = $('sAuto').checked;
+      st.bgm = $('sBgm').value / 100; st.sfx = $('sSfx').value / 100; st.shake = $('sShake').value / 100; st.nums = $('sNums').checked; st.auto = $('sAuto').checked; st.glyph = $('sGlyph').checked;
       ['sBgm', 'sSfx', 'sShake'].forEach(id => $(id + 'V').textContent = $(id).value + '%');
       Audio.setVol(st.bgm, st.sfx); Save.write();
     };
-    ['sBgm', 'sSfx', 'sShake', 'sNums', 'sAuto'].forEach(id => $(id).oninput = upd);
+    ['sBgm', 'sSfx', 'sShake', 'sNums', 'sAuto', 'sGlyph'].forEach(id => $(id).oninput = upd);
+    $('sGlyph').onchange = () => { upd(); sig = ''; };
     $('sSfx').onchange = () => Audio.S.coin();
   }
 
@@ -248,7 +275,9 @@ const UI = (() => {
     $('title').classList.remove('hide');
     const d = Save.data;
     const cb = Object.entries(d.clearsBy || {}).filter(([, n]) => n).map(([k, n]) => `${DIFFS[k].name} ${n}回`).join('・');
-    $('records').innerHTML = `<b style="color:#ffc83d">チップ ${d.tips}</b><br>` + (d.runs ? `${cb ? 'クリア：' + cb + '<br>' : ''}最高到達 B${((d.best - 1) % 4) + 1}F${d.best > 4 ? ` +${Math.floor((d.best - 1) / 4)}` : ''}　/　クリア ${d.clears}回　/　発見レシピ ${d.found.length}/${RECIPES.length}　/　挑戦 ${d.runs}回` : '最初の一杯をどうぞ。');
+    const today = (d.daily || {})[todayKey()];
+    $('bDaily').textContent = today ? `本日のスペシャル（${fmtFloor(today.fl, today.lp, today.won)}）` : '本日のスペシャル ★NEW';
+    $('records').innerHTML = `<b style="color:#ffc83d">チップ ${d.tips}</b>${d.heatMax ? `　<b style="color:#ff6a3d">ラストコール Lv${d.heatMax} 解放</b>` : ''}<br>` + (d.runs ? `${cb ? 'クリア：' + cb + '<br>' : ''}最高到達 B${((d.best - 1) % 4) + 1}F${d.best > 4 ? ` +${Math.floor((d.best - 1) / 4)}` : ''}　/　クリア ${d.clears}回　/　発見レシピ ${d.found.length}/${RECIPES.length}　/　挑戦 ${d.runs}回` : '最初の一杯をどうぞ。');
   }
   let bookBack = null;
   function showBook(back) {
@@ -299,7 +328,11 @@ const UI = (() => {
     $('bNext').textContent = field ? '戦闘に戻る' : ending ? '乾杯する' : (key === 'intro' || key === 'loop' ? 'ダンジョンへ降りる' : '次のフロアへ');
     renderMix();
     if (field) { Audio.S.click(); return; }
-    lines = STORY[key]; li = 0; say(lines[0]);
+    lines = STORY[key].slice();
+    const cl = CHAR_LINES[Game.charId];
+    if (cl && key === 'intro') lines.push(cl.intro);
+    if (cl && /^after/.test(key)) lines.splice(1, 0, cl.after);
+    li = 0; say(lines[0]);
     Audio.music(4);
     if (!barOpen) { barOpen = true; barLoop(); }
   }
@@ -363,10 +396,11 @@ const UI = (() => {
   $('bBook2').onclick = () => showBook('bar');
   $('bBook').onclick = () => showBook('title');
   $('bHow').onclick = () => $('how').classList.remove('hide');
+  $('bHist').onclick = () => { Audio.S.click(); $('title').classList.add('hide'); history(() => { close(); showTitle(); }); };
   $('bAch').onclick = () => { $('title').classList.add('hide'); achList(() => { close(); showTitle(); }); };
   $('bCard').onclick = () => { $('title').classList.add('hide'); card(() => { close(); showTitle(); }); };
   $('bSet').onclick = () => { $('title').classList.add('hide'); settings(() => { close(); showTitle(); }); };
   document.querySelectorAll('.back').forEach(b => b.onclick = () => { b.closest('.ov').classList.add('hide'); });
 
-  return { toast, hint, achList, card, chooseChar, padFocus, padPress, padBack, settings, blocking, hud, hudTick, relics, bossBar, banner, fade, flashHurt, modal, close, relicChoice, shop, buildView, runSummary, showTitle, showBook, openBar };
+  return { toast, hint, achList, history, dailyView, card, chooseChar, padFocus, padPress, padBack, settings, blocking, hud, hudTick, relics, bossBar, banner, fade, flashHurt, modal, close, relicChoice, shop, buildView, runSummary, showTitle, showBook, openBar };
 })();

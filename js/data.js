@@ -394,5 +394,55 @@ const ACHS = [
   { id: 'soda', name: '駆け抜けた夜', desc: 'ソーダでクリア', tips: 30 },
   { id: 'luna', name: '虚ろな月', desc: 'ルナでクリア', tips: 30 },
   { id: 'noir', name: '店主の意地', desc: 'ノワールでクリア', tips: 30 },
+  { id: 'heat4', name: '閉店間際', desc: 'ラストコールLv4以上でクリア', tips: 60 },
+  { id: 'heat8', name: '最後の客', desc: 'ラストコールLv8でクリア', tips: 150 },
+  { id: 'daily', name: '本日のおすすめ', desc: '本日のスペシャルをクリア', tips: 40 },
   { id: 'allChars', name: 'スタッフ全員集合', desc: 'バーテンダーを全員解放する', tips: 30 },
 ];
+
+// ---------- last call (self-imposed handicaps, unlocked by clearing) ----------
+const HEAT = [
+  { name: '早い客足', desc: '敵の移動が10%速い', fx: d => { d.spd *= 1.1; } },
+  { name: '濃いめの酒', desc: '敵の体力+15%', fx: d => { d.hp *= 1.15; } },
+  { name: '水はセルフ', desc: 'ハートが落ちにくく、休憩の回復が1つ減る', fx: d => { d.heart *= 0.5; d.rest = Math.max(1, (d.rest || 2) - 1); } },
+  { name: '面倒な常連', desc: 'エリートがよく出る', fx: d => { d.elite = Math.min(1, d.elite + 0.25); } },
+  { name: '弾幕サービス', desc: '敵の弾が10%速く、攻撃の間隔が短い', fx: d => { d.bspd *= 1.1; d.fire *= 1.12; } },
+  { name: 'ボスの二杯目', desc: 'ボスの体力+25%', fx: d => { d.boss *= 1.25; } },
+  { name: 'グラス1つ減', desc: '最大ハート-1', fx: d => { d.startHp -= 1; } },
+  { name: 'ラストコール', desc: '敵の数+15%、無敵時間-10%', fx: d => { d.dens *= 1.15; d.inv *= 0.9; } },
+];
+const HEAT_MAX = HEAT.length;
+
+// ---------- daily special ----------
+const MUTS = {
+  glass:  { name: 'ガラスの靴', desc: '最大ハートが3。そのかわりダメージ+60%。' },
+  rich:   { name: '太っ腹な夜', desc: 'コイン80枚で始まる。ショップの値段は1.5倍。' },
+  turbo:  { name: 'ターボ', desc: '自分も敵も速い。移動・連射・敵の速さが上がる。' },
+  vip:    { name: 'VIPナイト', desc: '戦闘の部屋に必ずエリートがいる。コインが多く落ちる。' },
+  mono:   { name: 'シングルモルト', desc: '1色のエッセンス6つで始まる。' },
+  party:  { name: 'カクテルパーティー', desc: '部屋をクリアするたびにエッセンスが2つ増える。敵の体力+20%。' },
+};
+function seededRng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function todayKey() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function dailySpec(key = todayKey()) {
+  let h = 2166136261; for (const c of key) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+  const r = seededRng(h); const pk = a => a[Math.floor(r() * a.length)];
+  const char = pk(CHARS).id;
+  const pool = RELICS.filter(x => (x.r === 'common' || x.r === 'rare') && !x.lock);
+  const relics = []; while (relics.length < 2) { const x = pk(pool).id; if (!relics.includes(x)) relics.push(x); }
+  const mut = pk(Object.keys(MUTS));
+  const monoEl = pk(ESS_IDS);
+  return { key, char, relics, mut, monoEl };
+}
+
+// ---------- element glyphs (colour-blind support) ----------
+const GLYPH = { fire: '▲', ice: '◆', volt: 'ϟ', venom: '●', void: '✦' };
+
+// ---------- bartender-specific bar lines ----------
+const CHAR_LINES = {
+  mina: { intro: 'ミナ、今夜もよろしく。きみの“ふつう”がいちばん頼りになる。', after: 'ミナ、肩の力を抜いて。次も同じようにやればいい。' },
+  jin:  { intro: 'ジン、一発で決める気だね？ 外したら次はないよ。', after: '相変わらず重い一発だ。…手首は大丈夫かい、ジン？' },
+  soda: { intro: 'ソーダ、走り回るのはいいけど、グラスは割らないでね。', after: '速すぎて見えなかったよ、ソーダ。次の階も駆け抜けて。' },
+  luna: { intro: 'ルナ…虚ろの酒は扱いが難しい。呑まれないようにね。', after: '静かな戦い方だね、ルナ。月が味方してるみたいだ。' },
+  noir: { intro: '…店主のわたしが潜るとはね。たまには現場も悪くない。', after: 'ふう。カウンターの中より忙しいな、ここは。' },
+};

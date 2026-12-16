@@ -288,7 +288,7 @@ const UI = (() => {
     if (ck) { const c = CHAR_BY_ID[ck.charId]; $('bCont').textContent = `続きから（${c ? c.name : ''}・B${ck.floor + 1}F${ck.loop ? ` +${ck.loop}` : ''}）`; }
     const today = (d.daily || {})[todayKey()];
     $('bDaily').textContent = today ? `本日のスペシャル（${fmtFloor(today.fl, today.lp, today.won)}）` : '本日のスペシャル ★NEW';
-    $('records').innerHTML = `<b style="color:#ffc83d">チップ ${d.tips}</b>${d.heatMax ? `　<b style="color:#ff6a3d">ラストコール Lv${d.heatMax} 解放</b>` : ''}<br>` + (d.runs ? `${cb ? 'クリア：' + cb + '<br>' : ''}最高到達 B${((d.best - 1) % 4) + 1}F${d.best > 4 ? ` +${Math.floor((d.best - 1) / 4)}` : ''}　/　クリア ${d.clears}回　/　発見レシピ ${d.found.length}/${RECIPES.length}　/　挑戦 ${d.runs}回` : '最初の一杯をどうぞ。');
+    $('records').innerHTML = `<b style="color:#ffc83d">チップ ${d.tips}</b>${d.heatMax ? `　<b style="color:#ff6a3d">ラストコール Lv${d.heatMax} 解放</b>` : ''}<br>` + (d.runs ? `${cb ? 'クリア：' + cb + '<br>' : ''}${d.best ? `最高到達 B${((d.best - 1) % 4) + 1}F${d.best > 4 ? ` +${Math.floor((d.best - 1) / 4)}` : ''}　/　` : ''}クリア ${d.clears}回　/　発見レシピ ${d.found.length}/${RECIPES.length}　/　挑戦 ${d.runs}回` : '最初の一杯をどうぞ。');
   }
   function compendium() {
     const S = Save.data.stats, rs = S.rel || {}, ek = S.ek || {}, bk = S.bossKilled || [];

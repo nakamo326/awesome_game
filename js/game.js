@@ -1332,7 +1332,7 @@ const Game = (() => {
     if (room.state === 'clear' && mode === 'play') {
       const tot = ESS_IDS.reduce((a, k) => a + p.ess[k], 0);
       ctx.textAlign = 'center'; ctx.font = 'bold 16px "M PLUS Rounded 1c", sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = '#000';
-      const msg = tot >= 3 ? `E キー：シェイカーで調合（雫 ${tot}）` : `雫 ${tot}／3 ― 調合には3つ必要`;
+      const msg = tot >= 3 ? `${pad.on ? 'X ボタン' : 'E キー'}：シェイカーで調合（雫 ${tot}）` : `雫 ${tot}／3 ― 調合には3つ必要`;
       ctx.globalAlpha = tot >= 3 ? 0.75 + Math.sin(time * 5) * 0.25 : 0.6;
       ctx.strokeText(msg, W / 2, H - WALL - 14); ctx.fillStyle = tot >= 3 ? '#ffc83d' : '#d8cff3'; ctx.fillText(msg, W / 2, H - WALL - 14); ctx.globalAlpha = 1;
     }

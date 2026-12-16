@@ -23,6 +23,9 @@ const RECIPES = [
   { id: 'warp',     ing: ['volt', 'void', 'void'], name: 'ワープ・トニック', desc: 'ダッシュの再使用-50%。ダッシュで通り抜けた敵に雷撃。', hint: '虚二つに雷。速すぎて残像が殴る。' },
   { id: 'dragon',   ing: ['fire', 'fire', 'venom'], name: 'ドラゴン・ブレス', desc: '被弾すると周囲を焼き尽くす大爆発。さらに1回だけ致命傷を耐える。', hint: '炎二つに毒。竜は痛みで目を覚ます。' },
   { id: 'aurora',   ing: ['ice', 'volt', 'venom'], name: 'オーロラ・フィズ', desc: '連鎖した稲妻が敵を凍らせ、毒を2重に重ねる。', hint: '氷・雷・毒。北の空みたいに揺れるよ。' },
+  { id: 'nightshade', ing: ['venom', 'venom', 'void'], name: 'ナイトシェード', desc: '毒の重なる上限が2倍。毒を受けた敵への全ダメージ+20%。', hint: '毒二つに虚。夜にだけ咲く花の名前さ。' },
+  { id: 'spark',    ing: ['ice', 'volt', 'volt'], name: 'ネオン・スパーク', desc: '稲妻の連鎖数+2、連鎖ダメージ+50%。', hint: '雷二つに氷。看板のネオンみたいに弾ける。' },
+  { id: 'nova',     ing: ['fire', 'ice', 'void'], name: 'スーパーノヴァ', desc: '7秒ごとに自分を中心に大爆発。', hint: '炎と氷を虚で包む。星が最後に光るときの味。' },
   { id: 'eclipse',  ing: ['fire', 'void', 'void'], name: 'エクリプス', desc: '弾が大きくなり、ダメージ+35%。', hint: '虚二つに炎。太陽を飲みこむ夜の味。' },
 ];
 const recipeKey = arr => arr.slice().sort().join('+');
@@ -71,6 +74,25 @@ const RELICS = [
   { id: 'syrup', r: 'rare', ic: '≈', name: '虹色のシロップ', desc: '命中時、50%でランダムな属性（Lv1相当）を追加で付ける。1色ビルドでも反応が起きる', apply: p => p.s.syrup += 1 },
   { id: 'glove', r: 'epic', ic: 'Ψ', name: '錬金術師の手袋', desc: '同じ敵に化学反応が起きる間隔が半分になる', apply: p => p.s.reactCd *= 0.5 },
 
+  { id: 'umbrella', r: 'common', ic: '☂', name: 'カクテルの傘', desc: '被弾したとき、25%で無効にする', apply: p => p.s.block = 1 - (1 - p.s.block) * 0.75 },
+  { id: 'metro', r: 'rare', ic: '♩', name: 'メトロノーム', desc: '部屋に入ってから8秒間、連射+60%', apply: p => p.s.rush += 1 },
+  { id: 'mary', r: 'epic', ic: '✝', name: 'ブラッディ・メアリー', desc: '失ったハート1つにつきダメージ+12%', apply: p => p.s.blood += 1 },
+  // unlocked by the "stockA" perk
+  { id: 'vFire', r: 'common', ic: '▴', lock: 'stockA', name: '火種の小瓶', desc: '炎Lv+1', apply: p => p.el.fire++ },
+  { id: 'vIce', r: 'common', ic: '▴', lock: 'stockA', name: '霜の小瓶', desc: '氷Lv+1', apply: p => p.el.ice++ },
+  { id: 'vVolt', r: 'common', ic: '▴', lock: 'stockA', name: '雷の小瓶', desc: '雷Lv+1', apply: p => p.el.volt++ },
+  { id: 'vVenom', r: 'common', ic: '▴', lock: 'stockA', name: '毒の小瓶', desc: '毒Lv+1', apply: p => p.el.venom++ },
+  { id: 'vVoid', r: 'rare', ic: '▴', lock: 'stockA', name: '虚の小瓶', desc: '虚Lv+1', apply: p => p.el.void++ },
+  { id: 'shaker2', r: 'rare', ic: '◈', lock: 'stockA', name: '二重のシェイカー', desc: 'カクテルを作るたびにハート1回復', apply: p => p.s.mixHeal += 1 },
+  { id: 'chainc', r: 'rare', ic: '⌇', lock: 'stockA', name: 'つながるコースター', desc: '稲妻の連鎖数+2', apply: p => p.s.chainPlus += 2 },
+  { id: 'catal', r: 'epic', ic: '✱', lock: 'stockA', name: '触媒の結晶', desc: '化学反応のダメージ+30%、反応の間隔-25%', apply: p => { p.s.reactMul *= 1.3; p.s.reactCd *= 0.75; } },
+  { id: 'tipjar', r: 'rare', ic: '$', lock: 'stockA', name: 'チップの瓶', desc: 'この周の終わりにもらえるチップ+30%、コイン+1枚ずつ', apply: p => { p.s.tipMul += 0.3; p.s.coinBonus += 1; } },
+  // unlocked by the "stockB" perk
+  { id: 'philo', r: 'legendary', ic: '❁', lock: 'stockB', name: '賢者の石', desc: '命中した敵に全属性（Lv1相当）を付ける。化学反応が起きやすくなる', apply: p => p.s.philo = 1 },
+  { id: 'crown', r: 'legendary', ic: '♔', lock: 'stockB', name: 'カクテル王の王冠', desc: '今持っている名作レシピの効果をそれぞれ+1する', apply: p => { for (const k in p.rec) p.rec[k]++; } },
+  { id: 'stopper', r: 'legendary', ic: '⌛', lock: 'stockB', name: '時を止めるマドラー', desc: 'ダッシュ中に触れた敵弾を消し、消した数だけ周りに衝撃波', apply: p => p.s.dashErase = 1 },
+  { id: 'phoenix', r: 'legendary', ic: '❦', lock: 'stockB', name: '不死鳥の羽', desc: '一度だけ、倒れてもハート全回復で立ち上がる', apply: p => p.s.revive += 1 },
+
   { id: 'bottle', r: 'legendary', ic: '∞', name: '無限のボトル', desc: '10発ごとに16方向へ弾の輪を放つ', apply: p => p.s.ringEvery = p.s.ringEvery ? Math.max(4, p.s.ringEvery - 3) : 10 },
   { id: 'tie', r: 'legendary', ic: '⋈', name: 'マスターの蝶ネクタイ', desc: 'ダメージ・連射・移動・射程すべて+20%、ハート+1', apply: p => { p.s.dmgMul *= 1.2; p.s.rateMul *= 1.2; p.s.speed *= 1.2; p.s.range *= 1.2; p.s.maxHp += 1; p.hp += 1; } },
   { id: 'moonliq', r: 'legendary', ic: '☾', name: '月光のリキュール', desc: '弾が飛びながら2つに分裂していく', apply: p => p.s.fractal += 1 },
@@ -116,20 +138,27 @@ const ENEMIES = {
   turret:  { name: '樽砲台', hp: 55, r: 16, speed: 0, cost: 3, color: '#d9a35a', ai: 'turret' },
   wizard:  { name: '酔いどれ魔術師', hp: 44, r: 13, speed: 50, cost: 3, color: '#ff6bd6', ai: 'wizard' },
   bomber:  { name: 'ばくだん樽', hp: 22, r: 12, speed: 120, cost: 2, color: '#ffd23f', ai: 'bomber' },
+  rat:     { name: '酒蔵ネズミ', hp: 9, r: 8, speed: 165, cost: 1, color: '#b89a7a', ai: 'chase', group: 3 },
+  icicle:  { name: 'つらら妖精', hp: 30, r: 12, speed: 60, cost: 2, color: '#bdf3ff', ai: 'icicle' },
+  drone:   { name: '蒸留ドローン', hp: 38, r: 12, speed: 120, cost: 3, color: '#ffd84a', ai: 'drone' },
+  shade:   { name: '影のバーテンダー', hp: 46, r: 13, speed: 60, cost: 3, color: '#9a5cff', ai: 'shade' },
   ghost:   { name: 'ゆうれいグラス', hp: 34, r: 13, speed: 95, cost: 2, color: '#a8f4ff', ai: 'ghost' },
 };
 
 const FLOORS = [
-  { name: '酒蔵の地下', tint: ['#1a1209', '#2a1c0d', '#ffb347'], pool: ['slime', 'slime', 'bat', 'spitter', 'charger'], boss: 'grog' },
-  { name: '凍れるワインセラー', tint: ['#08121c', '#0e2233', '#6fd8ff'], pool: ['slime', 'bat', 'spitter', 'charger', 'splitter', 'bomber'], boss: 'verglas' },
-  { name: '雷鳴の蒸留塔', tint: ['#120d1c', '#241638', '#ffe14a'], pool: ['bat', 'spitter', 'charger', 'splitter', 'turret', 'wizard', 'bomber'], boss: 'alembic' },
-  { name: '虚空のラウンジ', tint: ['#10061a', '#22093a', '#ff3d9a'], pool: ['spitter', 'charger', 'splitter', 'turret', 'wizard', 'bomber', 'ghost', 'ghost'], boss: 'lastorder' },
+  { name: '酒蔵の地下', tint: ['#1a1209', '#2a1c0d', '#ffb347'], pool: ['slime', 'slime', 'bat', 'spitter', 'charger', 'rat'], bosses: ['grog', 'cork'] },
+  { name: '凍れるワインセラー', tint: ['#08121c', '#0e2233', '#6fd8ff'], pool: ['slime', 'bat', 'spitter', 'charger', 'splitter', 'bomber', 'icicle', 'icicle'], bosses: ['verglas', 'mistral'] },
+  { name: '雷鳴の蒸留塔', tint: ['#120d1c', '#241638', '#ffe14a'], pool: ['bat', 'spitter', 'charger', 'splitter', 'turret', 'wizard', 'bomber', 'drone', 'drone'], bosses: ['alembic', 'voltec'] },
+  { name: '虚空のラウンジ', tint: ['#10061a', '#22093a', '#ff3d9a'], pool: ['spitter', 'charger', 'splitter', 'turret', 'wizard', 'bomber', 'ghost', 'ghost', 'shade', 'shade', 'icicle', 'drone'], bosses: ['lastorder'] },
 ];
 
 const BOSSES = {
   grog:      { name: '酔いどれスライム王 グロッグ', hp: 950, r: 44, color: '#8bff6a' },
   verglas:   { name: '氷のソムリエ ヴェルグラ', hp: 1500, r: 30, color: '#9be8ff' },
   alembic:   { name: '蒸留機械 アランビック', hp: 2200, r: 40, color: '#ffd84a' },
+  cork:      { name: 'コルク将軍 ポップ', hp: 1050, r: 34, color: '#e8b06a' },
+  mistral:   { name: '凍える酒樽 ミストラル', hp: 1600, r: 40, color: '#8fdcff' },
+  voltec:    { name: '雷鳴の指揮者 ボルテック', hp: 2300, r: 30, color: '#fff36a' },
   lastorder: { name: '最後の一杯 ラスト・オーダー', hp: 3600, r: 38, color: '#ff4fa6' },
 };
 
@@ -256,6 +285,48 @@ const EVENTS = [
       } },
       { label: '断る', run: () => '「ふむ、またの機会に」' },
     ],
+  },
+  {
+    title: '流しのバイオリン弾き',
+    text: '「一曲いかが？ 15コインで、疲れも吹き飛ぶよ」',
+    choices: [
+      { label: '15枚払って聴く', cond: g => g.p.coins >= 15, run: g => { g.p.coins -= 15; const h = g.p.s.maxHp - g.p.hp; g.p.hp = g.p.s.maxHp; Audio.S.heal(); return `しみる旋律だ。ハートが${h}つ回復した。`; } },
+      { label: 'ただで聴く', run: () => '「タダ聴きかい。…まあ、いい夜だからね」 少し気分がよくなった。' },
+    ],
+  },
+  {
+    title: 'ノワールの差し入れ',
+    text: '紙袋がひとつ。「無理はしないこと。好きなのを一つ持っていきな ―N」',
+    choices: [
+      { label: 'ハートを1つ回復', run: g => { g.p.hp = Math.min(g.p.s.maxHp, g.p.hp + 1); Audio.S.heal(); return 'あたたかいスープだった。ハートが1つ回復した。'; } },
+      { label: 'ランダムな雫を3つ', run: g => { for (let i = 0; i < 3; i++) g.p.ess[pick(ESS_IDS)]++; Audio.S.ess(); return '袋の底で雫が3つ光っていた。'; } },
+      { label: 'コインを18枚', run: g => { g.p.coins += 18; Audio.S.coin(); return '「経費で落とすよ」というメモ付き。コインを18枚もらった。'; } },
+    ],
+  },
+  {
+    title: '呪われた王冠',
+    text: '台座の上に、まばゆい王冠。かぶれば力が手に入るが、地下の敵たちがそれを妬むだろう。',
+    choices: [
+      { label: 'かぶる（敵の体力が今後+20%）', run: g => { g.p.s.curse = (g.p.s.curse || 1) * 1.2; const rel = g.rollRelic(['legendary']); g.giveRelic(rel); return `<b>${rel.name}</b> を手に入れた。どこかで敵がざわめいている…。`; } },
+      { label: 'やめておく', run: () => '王冠は寂しげに光っている。' },
+    ],
+  },
+  {
+    title: '酔いどれ詩人のなぞなぞ',
+    text: '「三つ混ぜると光るのは、どんな一杯だったかな？ 当てたら宝をやろう」',
+    choices: [
+      { label: '炎・氷・雷', run: g => { const rel = g.rollRelic(['rare', 'epic']); g.giveRelic(rel); return `「正解！ 三原色は光るんだ」 <b>${rel.name}</b> をもらった。`; } },
+      { label: '毒・毒・毒', run: () => '「それは歩いた跡があぶない一杯だな。残念！」' },
+      { label: '虚・虚・虚', run: () => '「それは底なしのグラス。光りはしないねえ」' },
+    ],
+  },
+  {
+    title: '割れたシェイカー',
+    text: '割れたシェイカーから、雫がこぼれ続けている。手持ちの雫と色を交換できそうだ。',
+    choices: ESS_IDS.map(k => ({ label: `全部を${ESS[k].name}に変える`, cond: g => ESS_IDS.some(j => j !== k && g.p.ess[j] > 0), run: g => {
+      let n = 0; for (const j of ESS_IDS) if (j !== k) { n += g.p.ess[j]; g.p.ess[j] = 0; }
+      g.p.ess[k] += n + 1; Audio.S.ess(); return `雫がすべて${ESS[k].name}に染まり、おまけに1つ増えた（${ESS[k].name}×${g.p.ess[k]}）。`;
+    } })).concat([{ label: '何もしない', run: () => 'シェイカーをそっと置いた。' }]),
   },
 ];
 

@@ -12,7 +12,7 @@ const Game = (() => {
   let floor = 0, loop = 0, roomIdx = 0, room = null;
   let enemies = [], pb = [], eb = [], pickups = [], parts = [], texts = [], areas = [], holes = [], bolts = [], spawns = [], warns = [];
   let bg = null, time = 0, shake = 0, hitstop = 0, shopVisited = false, runTime = 0;
-  let boss = null, eid = 1, transition = null, diff = DIFFS.rock, charId = 'mina';
+  let boss = null, eid = 1, transition = null, diff = DIFFS.rock, charId = 'mina', floorBoss = 'grog';
   const input = { keys: {}, mx: W / 2, my: H / 2, down: false, right: false, auto: false };
 
   // ---------- player ----------
@@ -21,7 +21,8 @@ const Game = (() => {
       x: W / 2, y: H - 110, r: 5, hp: diff.startHp, aim: -Math.PI / 2, moving: false,
       s: { dmg: 10, dmgMul: 1, rate: 3.4, rateMul: 1, shotSpeed: 520, range: 0.72, size: 5, count: 1, spread: 0.17, pierce: 0, bounce: 0, homing: 0,
         crit: 0.05, critMul: 2, speed: 235, maxHp: diff.startHp, magnet: 70, dashCd: 0.9, dashInv: 0.26, coinMul: 1, coinBonus: 0, backShot: 0, split: 0, explode: 0,
-        orbitals: 0, ringEvery: 0, lifeKills: 0, inacc: 0, elemPow: 1, invMul: 1, clearOnHit: 0, fractal: 0, greed: 0, reactMul: 1, reactCd: 1, syrup: 0 },
+        orbitals: 0, ringEvery: 0, lifeKills: 0, inacc: 0, elemPow: 1, invMul: 1, clearOnHit: 0, fractal: 0, greed: 0, reactMul: 1, reactCd: 1, syrup: 0,
+        block: 0, rush: 0, blood: 0, mixHeal: 0, chainPlus: 0, tipMul: 1, philo: 0, dashErase: 0, revive: 0, curse: 1 },
       el: { fire: 0, ice: 0, volt: 0, venom: 0, void: 0 },
       ess: { fire: 0, ice: 0, volt: 0, venom: 0, void: 0 },
       rec: {}, mixes: [], relics: [], coins: 0, reacts: {},
@@ -31,8 +32,8 @@ const Game = (() => {
   }
   const R = id => (p.rec[id] || 0);
   const st = {
-    dmg: () => p.s.dmg * p.s.dmgMul * (1 + 0.08 * p.el.fire) * Math.pow(1.35, R('eclipse')) * (p.s.greed ? 1 + 0.01 * Math.floor(p.coins / 10) : 1),
-    rate: () => p.s.rate * p.s.rateMul * (1 + 0.08 * p.el.volt),
+    dmg: () => p.s.dmg * p.s.dmgMul * (1 + 0.08 * p.el.fire) * Math.pow(1.35, R('eclipse')) * (1 + 0.12 * p.s.blood * Math.max(0, p.s.maxHp - p.hp)) * (p.s.greed ? 1 + 0.01 * Math.floor(p.coins / 10) : 1),
+    rate: () => p.s.rate * p.s.rateMul * (1 + 0.08 * p.el.volt) * (p.s.rush && room && room.t < 8 && (room.state === 'fight' || room.state === 'bossfight') ? 1 + 0.6 * p.s.rush : 1),
     count: () => p.s.count + Math.floor(p.el.void / 2),
     homing: () => p.s.homing + p.el.void * 0.9,
     pierce: () => p.s.pierce + 2 * R('plasma'),
@@ -64,7 +65,7 @@ const Game = (() => {
 
   function makeEnemy(type, x, y, elite = false) {
     const d = ENEMIES[type];
-    const hpMul = (1 + 0.4 * floor + 0.06 * roomIdx) * (1 + loop * 1.3) * (elite ? 3.4 : 1) * diff.hp;
+    const hpMul = (1 + 0.4 * floor + 0.06 * roomIdx) * (1 + loop * 1.3) * (elite ? 3.4 : 1) * diff.hp * (p.s.curse || 1);
     const e = {
       id: eid++, type, x, y, vx: 0, vy: 0, r: d.r * (elite ? 1.45 : 1), hp: d.hp * hpMul, maxHp: d.hp * hpMul,
       speed: d.speed * (1 + 0.05 * floor + loop * 0.1) * (elite ? 1.1 : 1) * diff.spd, color: d.color, ai: d.ai, elite, seed: Math.random() * 10,
@@ -82,6 +83,7 @@ const Game = (() => {
       tries++;
     } while (!pos && tries < 40 && (Math.hypot(x - p.x, y - p.y) < 200 || hitsPillar(x, y, 24)));
     spawns.push({ type, x, y, t: 0.75, elite });
+    const g = ENEMIES[type].group; if (g && !pos) for (let i = 1; i < g; i++) spawns.push({ type, x: clamp(x + rand(-40, 40), WALL + 20, W - WALL - 20), y: clamp(y + rand(-40, 40), WALL + 20, H - WALL - 20), t: 0.75, elite: false });
   }
 
   // ---------- rooms ----------
@@ -133,7 +135,7 @@ const Game = (() => {
       if (type === 'elite') UI.banner('エリート', '強敵の気配…');
     } else if (type === 'boss') {
       room.state = 'boss'; room.bossDelay = 1.4;
-      UI.banner(BOSSES[FLOORS[floor].boss].name, `${FLOORS[floor].name} の主`);
+      UI.banner(BOSSES[floorBoss].name, `${FLOORS[floor].name} の主`);
       Audio.S.boss();
     } else {
       room.state = 'special'; room.specialT = 0.45;
@@ -296,6 +298,7 @@ const Game = (() => {
     if (e.dead || e.inv > 0) return;
     if (e.frozen > 0) amount *= 1.5;
     if (e.brittle > 0) amount *= 1.4;
+    if (R('nightshade') && e.poison > 0) amount *= 1 + 0.2 * R('nightshade');
     e.hp -= amount; e.flash = 0.06;
     if (show) num(e.x, e.y - e.r, amount, color || (crit ? '#ffe14a' : '#ffffff'), crit ? 22 : 15);
     if (e.hp <= 0) kill(e);
@@ -319,6 +322,7 @@ const Game = (() => {
   function procs(e, dmg, b, crit) {
     const pow = st.pow(), L = { ...p.el };
     if (p.s.syrup && Math.random() < 0.5) { const k = pick(ESS_IDS); L[k] = Math.max(L[k], p.s.syrup); }
+    if (p.s.philo) for (const k of ESS_IDS) L[k] = Math.max(L[k], 1);
     // which elements were already on the enemy before this hit
     const had = { fire: e.burn > 0, ice: e.slow > 0 || e.frozen > 0, volt: e.shock > 0, venom: e.poison > 0, void: e.vmark > 0 };
     if (L.fire) { e.burn = 3; e.burnDps = Math.max(e.burnDps, (3 * L.fire + dmg * 0.12) * pow); }
@@ -326,8 +330,8 @@ const Game = (() => {
       e.slow = 1.5; e.slowAmt = Math.min(0.6, 0.15 * L.ice);
       if (L.ice >= 3 && Math.random() < Math.min(0.5, 0.05 * L.ice * pow) * (e.boss ? 0.3 : 1)) { e.frozen = e.boss ? 0.45 : 1.3; Audio.S.freeze(); burst(e.x, e.y, '#bdf3ff', 8, 120, 0.4); }
     }
-    if (L.volt) { e.shock = 2.5; if (Math.random() < Math.min(0.8, 0.12 * L.volt * pow)) chain(e, dmg * 0.55 * pow, 1 + Math.floor(L.volt / 2)); }
-    if (L.venom) { e.poison = 4; e.pstacks = Math.min(5 * L.venom + 3, e.pstacks + 1 + R('aurora')); }
+    if (L.volt) { e.shock = 2.5; if (Math.random() < Math.min(0.8, 0.12 * L.volt * pow)) chain(e, dmg * 0.55 * pow * (1 + 0.5 * R('spark')), 1 + Math.floor(L.volt / 2) + p.s.chainPlus + 2 * R('spark')); }
+    if (L.venom) { e.poison = 4; e.pstacks = Math.min((5 * L.venom + 3) * (R('nightshade') ? 2 : 1), e.pstacks + 1 + R('aurora')); }
     if (L.void) e.vmark = 2.5;
     if (L.void >= 3 && Math.random() < 0.05 && holes.length < 6) hole(e.x, e.y);
     if (p.s.explode && b) explode(b.x, b.y, 38 + 10 * p.s.explode, dmg * 0.45 * p.s.explode, '#ffae2b', e);
@@ -441,8 +445,10 @@ const Game = (() => {
 
   function hurtPlayer(n = 1, force = false) {
     if (!force && (p.inv > 0 || p.dashT > 0)) return;
+    if (!force && p.s.block && Math.random() < p.s.block) { p.inv = 0.5; num(p.x, p.y - 26, 'ブロック', '#ffc83d', 16); ring(p.x, p.y, 30, '#ffc83d'); Audio.S.crit(); return; }
     p.hp -= n;
     if (p.hp <= 0 && R('dragon') && p.saves < R('dragon')) { p.saves++; p.hp = 1; UI.banner('竜の息吹', '致命傷を耐えた！'); }
+    if (p.hp <= 0 && p.s.revive > 0) { p.s.revive--; p.hp = p.s.maxHp; p.inv = 2.5; UI.banner('不死鳥の羽', 'ハート全回復で立ち上がった！'); burst(p.x, p.y, '#ffae2b', 60, 400, 1); eb = []; }
     p.inv = diff.inv * p.s.invMul;
     addShake(10); hitstop = 0.08; Audio.S.hurt();
     burst(p.x, p.y, '#ff4f7a', 20, 240, 0.5);
@@ -455,7 +461,7 @@ const Game = (() => {
 
   // ---------- enemy bullets ----------
   function shoot(x, y, a, speed, opts = {}) {
-    eb.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: opts.r || 6, color: opts.color || '#ff4fa6', life: opts.life || 6, delay: opts.delay || 0, dA: opts.dA, dS: opts.dS, acc: opts.acc || 0, turn: opts.turn || 0 });
+    eb.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: opts.r || 6, color: opts.color || '#ff4fa6', life: opts.life || 6, delay: opts.delay || 0, dA: opts.dA, dS: opts.dS, acc: opts.acc || 0, turn: opts.turn || 0, splitT: opts.splitT });
   }
   function ringShot(x, y, n, speed, off = 0, opts) { for (let i = 0; i < n; i++) shoot(x, y, off + i * 6.283 / n, speed, opts); Audio.S.ebullet(); }
   function fan(x, y, a, n, spread, speed, opts) { for (let i = 0; i < n; i++) shoot(x, y, a + (i - (n - 1) / 2) * spread, speed, opts); Audio.S.ebullet(); }
@@ -513,6 +519,26 @@ const Game = (() => {
         else { mx = ux; my = uy; if (d < 62) { e.state = 'arm'; e.t = 0.65; } }
         break;
       }
+      case 'icicle': {
+        if (d < 200) { mx = -ux; my = -uy; } else if (d > 320) { mx = ux; my = uy; } else { mx = -uy; my = ux; }
+        mx *= 0.7; my *= 0.7;
+        if (e.t <= 0) { e.t = rand(2, 2.8) * ef(); shoot(e.x, e.y, Math.atan2(dy, dx), 170 * bspd(), { color: '#bdf3ff', r: 8, splitT: 0.7 }); Audio.S.ebullet(); }
+        break;
+      }
+      case 'drone': {
+        const ang = Math.atan2(e.y - p.y, e.x - p.x) + (e.seed > 5 ? 0.45 : -0.45);
+        const tx = p.x + Math.cos(ang) * 190, ty = p.y + Math.sin(ang) * 190;
+        const ddx = tx - e.x, ddy = ty - e.y, dd = Math.hypot(ddx, ddy) || 1; mx = ddx / dd; my = ddy / dd;
+        if (e.t <= 0) { e.t = rand(1.8, 2.4) * ef(); e.burstN = 3; e.bT = 0; }
+        if (e.burstN > 0) { e.bT -= dt; if (e.bT <= 0) { e.bT = 0.12; e.burstN--; shoot(e.x, e.y, Math.atan2(dy, dx), 260 * bspd(), { color: '#ffd84a', r: 5 }); Audio.S.ebullet(); } }
+        break;
+      }
+      case 'shade': {
+        if (e.state === 'fade') { e.alpha = Math.max(0, (e.alpha ?? 1) - dt * 5); if (e.t <= 0) { const a = p.aim + Math.PI + rand(-0.5, 0.5); e.x = clamp(p.x + Math.cos(a) * 95, WALL + 20, W - WALL - 20); e.y = clamp(p.y + Math.sin(a) * 95, WALL + 20, H - WALL - 20); e.state = 'wind'; e.t = 0.55; } }
+        else if (e.state === 'wind') { e.alpha = Math.min(1, (e.alpha ?? 0) + dt * 5); warns.push({ circle: true, x: e.x, y: e.y, r: 60, t: dt * 1.5, color: '#9a5cff' }); if (e.t <= 0) { ringShot(e.x, e.y, e.elite ? 16 : 10, 230 * bspd(), Math.random(), { color: '#9a5cff' }); e.state = 'walk'; e.t = rand(2.4, 3.2) * ef(); } }
+        else { mx = ux * 0.6; my = uy * 0.6; if (e.t <= 0) { e.state = 'fade'; e.t = 0.35; } }
+        break;
+      }
       case 'ghost': {
         mx = ux; my = uy;
         if (e.t <= 0) { e.t = rand(2.5, 3.5) * ef(); ringShot(e.x, e.y, e.elite ? 10 : 6, 120 * bspd(), Math.random(), { color: '#a8f4ff' }); }
@@ -525,12 +551,12 @@ const Game = (() => {
     }
     e.x += e.vx * dt; e.y += e.vy * dt;
     // contact
-    if (e.state !== 'fade' && d < e.r * 0.8 + p.r + 4) hurtPlayer(1);
+    if (e.state !== 'fade' && !(e.ai === 'shade' && e.state === 'fade') && d < e.r * 0.8 + p.r + 4) hurtPlayer(1);
   }
 
   // ---------- bosses ----------
   function spawnBoss() {
-    const k = FLOORS[floor].boss, d = BOSSES[k];
+    const k = floorBoss, d = BOSSES[k];
     const hp = d.hp * (1 + loop * 1.5) * diff.boss;
     boss = { id: eid++, boss: true, kind: k, x: W / 2, y: 170, vx: 0, vy: 0, r: d.r, hp, maxHp: hp, color: d.color, phase: 1, pat: 'idle', pt: 1.2, step: 0, spin: 0,
       flash: 0, burn: 0, burnDps: 0, poison: 0, pstacks: 0, slow: 0, slowAmt: 0, frozen: 0, dotAcc: 0, dotT: 0, orbCd: 0, seed: 0, hop: 0, inv: 0, name: d.name,
@@ -571,12 +597,15 @@ const Game = (() => {
     else if (b.kind === 'grog') grog(b, dt, P, a2p, S, col);
     else if (b.kind === 'verglas') verglas(b, dt, P, a2p, S, col);
     else if (b.kind === 'alembic') alembic(b, dt, P, a2p, S, col);
+    else if (b.kind === 'cork') cork(b, dt, P, a2p, S, col);
+    else if (b.kind === 'mistral') mistral(b, dt, P, a2p, S, col);
+    else if (b.kind === 'voltec') voltec(b, dt, P, a2p, S, col);
     else lastorder(b, dt, P, a2p, S, col);
     b.x = clamp(b.x, WALL + b.r, W - WALL - b.r); b.y = clamp(b.y, WALL + b.r, H - WALL - b.r);
     if (!b.air && Math.hypot(p.x - b.x, p.y - b.y) < b.r * 0.85 + p.r) hurtPlayer(1);
   }
   function choosePat(b) {
-    const L = { grog: ['hop', 'spit', 'summon'], verglas: ['spiral', 'lance', 'glide'], alembic: ['arms', 'rain', 'burst', 'turrets'], lastorder: [['flower', 'lance', 'dashTrail'], ['arms', 'flower', 'summon', 'gapRing'], ['frenzy', 'dashTrail', 'gapRing', 'flower']][b.phase - 1] };
+    const L = { cork: ['corkVolley', 'charge', 'popRing'], mistral: ['snow', 'iceWall', 'freezeAim'], voltec: ['strike', 'orbs', 'baton'], grog: ['hop', 'spit', 'summon'], verglas: ['spiral', 'lance', 'glide'], alembic: ['arms', 'rain', 'burst', 'turrets'], lastorder: [['flower', 'lance', 'dashTrail'], ['arms', 'flower', 'summon', 'gapRing'], ['frenzy', 'dashTrail', 'gapRing', 'flower']][b.phase - 1] };
     nextPat(b, L[b.kind]);
   }
   const done = b => { b.pat = 'idle'; b.pt = 0; b.air = false; b.hop = 0; };
@@ -638,6 +667,58 @@ const Game = (() => {
     } else if (b.pat === 'turrets') {
       if (b.step === 0) { b.step = 1; const alive = enemies.filter(e => !e.dead && e.type === 'turret').length; for (let i = 0; i < Math.min(2, 3 - alive); i++) queueSpawn('turret', false, [i ? W - 160 : 160, rand(200, 420)]); }
       if (b.pt > 1.0) done(b);
+    }
+  }
+
+  function cork(b, dt, P, a2p, S, col) {
+    if (b.pat === 'corkVolley') {
+      if (b.pt > 0.5) { b.pt = 0; b.step++; for (let i = 0; i < (P > 1 ? 7 : 5); i++) { const a = a2p + (i - (P > 1 ? 3 : 2)) * 0.22; eb.push({ x: b.x, y: b.y, vx: Math.cos(a) * 230 * S, vy: Math.sin(a) * 230 * S, r: 8, color: col, life: 4, bounce: 2 }); } Audio.S.ebullet(); if (b.step >= 3) done(b); }
+    } else if (b.pat === 'charge') {
+      if (b.step % 2 === 0) { if (b.lockA == null) b.lockA = a2p; warns.push({ line: true, x: b.x, y: b.y, a: b.lockA, len: 900, t: dt * 1.5, color: col }); if (b.pt > (P > 1 ? 0.45 : 0.6)) { b.step++; b.pt = 0; } }
+      else {
+        b.x += Math.cos(b.lockA) * 640 * dt; b.y += Math.sin(b.lockA) * 640 * dt;
+        if (b.x <= WALL + b.r + 1 || b.x >= W - WALL - b.r - 1 || b.y <= WALL + b.r + 1 || b.y >= H - WALL - b.r - 1 || b.pt > 1.2) {
+          addShake(8); Audio.S.boom(); ringShot(b.x, b.y, P > 1 ? 18 : 12, 160 * S, Math.random(), { color: '#ffd9a0', r: 7 });
+          b.lockA = null; b.step++; b.pt = 0; if (b.step >= 6) done(b);
+        }
+      }
+    } else if (b.pat === 'popRing') {
+      bossMoveTo(b, W / 2, H / 2 - 40, 120, dt);
+      if (b.pt > 0.7) { b.pt = 0; b.step++; const n = 28, g = Math.floor(rand(0, n)); for (let i = 0; i < n; i++) if (Math.abs(i - g) > 2) shoot(b.x, b.y, i * 6.283 / n, 120 * S, { color: col, r: 7, acc: 0.5 }); Audio.S.ebullet(); if (b.step >= (P > 1 ? 5 : 4)) done(b); }
+    }
+  }
+  function mistral(b, dt, P, a2p, S, col) {
+    if (b.pat === 'snow') {
+      bossMoveTo(b, W / 2, 150, 90, dt);
+      b.t2 = (b.t2 || 0) + dt;
+      if (b.t2 > (P > 1 ? 0.06 : 0.09)) { b.t2 = 0; const x = rand(WALL + 10, W - WALL - 10); shoot(x, WALL + 4, Math.PI / 2 + Math.sin(time * 2 + x) * 0.35, rand(90, 140) * S, { color: '#e7f6ff', r: 5 }); }
+      if (b.pt > 4) done(b);
+    } else if (b.pat === 'iceWall') {
+      if (b.pt > 0.9) {
+        b.pt = 0; b.step++;
+        const vertical = b.step % 2 === 0, n = vertical ? 15 : 22, gap = Math.floor(rand(2, n - 4));
+        for (let i = 0; i < n; i++) { if (i >= gap && i < gap + 3) continue; if (vertical) shoot(WALL + 4, WALL + (i + 0.5) * (H - 2 * WALL) / n, 0, 150 * S, { color: col, r: 7 }); else shoot(WALL + (i + 0.5) * (W - 2 * WALL) / n, WALL + 4, Math.PI / 2, 150 * S, { color: col, r: 7 }); }
+        Audio.S.ebullet(); if (b.step >= (P > 1 ? 6 : 4)) done(b);
+      }
+    } else if (b.pat === 'freezeAim') {
+      if (b.pt > 0.35) { b.pt = 0; b.step++; fan(b.x, b.y, a2p, 3, 0.12, 300 * S, { color: '#bdf3ff', r: 6 }); if (P > 1) shoot(b.x, b.y, a2p, 140 * S, { color: '#ffffff', r: 9, splitT: 0.8 }); if (b.step >= 8) done(b); }
+    }
+  }
+  function voltec(b, dt, P, a2p, S, col) {
+    if (b.pat === 'strike') {
+      if (!b.lines) { b.lines = []; const n = P > 1 ? 4 : 3; for (let i = 0; i < n; i++) b.lines.push(Math.random() < 0.5 ? { v: true, c: i === 0 ? p.x : rand(WALL + 30, W - WALL - 30) } : { v: false, c: i === 0 ? p.y : rand(WALL + 30, H - WALL - 30) }); }
+      for (const l of b.lines) warns.push(l.v ? { line: true, x: l.c, y: WALL, a: Math.PI / 2, len: H - 2 * WALL, t: dt * 1.5, color: col } : { line: true, x: WALL, y: l.c, a: 0, len: W - 2 * WALL, t: dt * 1.5, color: col });
+      if (b.pt > 0.8) {
+        for (const l of b.lines) { const len = l.v ? H - 2 * WALL : W - 2 * WALL; for (let s = 0; s < len; s += 14) shoot(l.v ? l.c : WALL + s, l.v ? WALL + s : l.c, 0, 0, { color: '#fff7b0', r: 7, life: 0.35 }); bolt(l.v ? l.c : WALL, l.v ? WALL : l.c, l.v ? l.c : W - WALL, l.v ? H - WALL : l.c, '#fff36a'); }
+        Audio.S.zap(); addShake(5); b.lines = null; b.pt = 0; b.step++; if (b.step >= (P > 1 ? 4 : 3)) done(b);
+      }
+    } else if (b.pat === 'orbs') {
+      bossMoveTo(b, W / 2 + Math.sin(time) * 200, 160, 140, dt);
+      if (b.pt > 0.6) { b.pt = 0; b.step++; for (let i = 0; i < (P > 1 ? 3 : 2); i++) shoot(b.x, b.y, a2p + rand(-1, 1), 110 * S, { color: col, r: 10, turn: 1.3, life: 5 }); Audio.S.ebullet(); if (b.step >= 5) done(b); }
+    } else if (b.pat === 'baton') {
+      b.t2 = (b.t2 || 0) + dt;
+      if (b.t2 > 0.05) { b.t2 = 0; const a = Math.sin(b.pt * 2.4) * 1.3 + a2p * 0 + Math.PI / 2; shoot(b.x, b.y, a, 230 * S, { color: col, r: 6 }); shoot(b.x, b.y, Math.PI - a, 230 * S, { color: col, r: 6 }); if (P > 1) shoot(b.x, b.y, a - Math.PI, 180 * S, { color: '#fff7b0', r: 5 }); }
+      if (b.pt > 3.6) done(b);
     }
   }
 
@@ -713,7 +794,7 @@ const Game = (() => {
     UI.openBar('intro', startFloor);
   }
   function startFloor() {
-    roomIdx = 0; shopVisited = false;
+    roomIdx = 0; shopVisited = false; floorBoss = pick(FLOORS[floor].bosses);
     bg = Draw.makeBg(W, H, FLOORS[floor], WALL);
     mode = 'play';
     Audio.music(floor);
@@ -748,7 +829,7 @@ const Game = (() => {
     const prog = floor * 7 + roomIdx + loop * 28;
     const reacts = Object.values(p.reacts).reduce((a, b) => a + b, 0);
     const mult = { soft: 0.7, rock: 1, straight: 1.5 }[diff.id];
-    const t = Math.round((prog * 3 + p.kills * 0.15 + p.bosses * 15 + reacts * 0.05 + (won ? 40 : 0)) * mult);
+    const t = Math.round((prog * 3 + p.kills * 0.15 + p.bosses * 15 + reacts * 0.05 + (won ? 40 : 0)) * mult * p.s.tipMul);
     Save.data.tips += t; Save.data.tipsTotal += t; Save.write();
     return t;
   }
@@ -813,6 +894,8 @@ const Game = (() => {
     // recipe timers
     if (R('storm')) { p.stormT -= dt; if (p.stormT <= 0) { p.stormT = 0.7 / R('storm'); const live = enemies.filter(e => !e.dead); if (live.length) { const e = pick(live); bolt(e.x + rand(-30, 30), WALL, e.x, e.y, '#ffe14a'); bolt(e.x + rand(-30, 30), WALL, e.x, e.y, '#fff7b0'); damage(e, (25 + 4 * p.el.volt) * st.pow(), false, '#ffe14a'); burst(e.x, e.y, '#ffe14a', 10, 200, 0.3); Audio.S.zap(); } } }
     if (R('diamond')) { p.novaT -= dt; if (p.novaT <= 0) { p.novaT = 3.5 / R('diamond'); ring(p.x, p.y, 160, '#bdf3ff', 0.45); burst(p.x, p.y, '#bdf3ff', 24, 400, 0.5); Audio.S.freeze(); for (const e of enemies) if (!e.dead && Math.hypot(e.x - p.x, e.y - p.y) < 160 + e.r) { e.frozen = e.boss ? 0.5 : 1.2; damage(e, (15 + 3 * p.el.ice) * st.pow(), false, '#bdf3ff'); } } }
+    if (R('nova')) { p.novaT2 = (p.novaT2 === undefined ? 7 : p.novaT2) - dt; if (p.novaT2 <= 0) { p.novaT2 = 7 / R('nova'); ring(p.x, p.y, 210, '#ffd6ea', 0.6); burst(p.x, p.y, '#ffffff', 50, 500, 0.8, 5); addShake(6); Audio.S.boom(); for (const e of enemies) if (!e.dead && Math.hypot(e.x - p.x, e.y - p.y) < 210 + e.r) damage(e, (40 + st.dmg() * 3) * st.pow(), false, '#ffd6ea'); } }
+    if (p.s.dashErase && p.dashT > 0) { let n = 0; eb = eb.filter(b => { if (Math.hypot(b.x - p.x, b.y - p.y) < 30 + b.r) { n++; burst(b.x, b.y, '#ffe9a8', 3, 90, 0.3); return false; } return true; }); if (n) { ring(p.x, p.y, 90, '#ffe9a8'); for (const e of enemies) if (!e.dead && Math.hypot(e.x - p.x, e.y - p.y) < 90 + e.r) damage(e, n * (6 + st.dmg() * 0.4), false, '#ffe9a8'); } }
     if (R('plague') && p.moving) { p.trailT -= dt; if (p.trailT <= 0) { p.trailT = 0.22; areas.push({ x: p.x, y: p.y + 6, r: 24 + 4 * R('plague'), t: 3, max: 3, kind: 'poison', tick: 0 }); } }
 
     // spawns
@@ -893,7 +976,11 @@ const Game = (() => {
       b.life -= dt;
       if (b.delay > 0) { b.delay -= dt; if (b.delay <= 0) { b.vx = Math.cos(b.dA) * b.dS; b.vy = Math.sin(b.dA) * b.dS; } }
       if (b.acc) { const f = 1 + b.acc * dt; b.vx *= f; b.vy *= f; }
+      if (b.turn) { const a = Math.atan2(b.vy, b.vx), want = Math.atan2(p.y - b.y, p.x - b.x); let da = want - a; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; const na = a + clamp(da, -b.turn * dt, b.turn * dt), sp = Math.hypot(b.vx, b.vy); b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp; }
+      if (b.splitT !== undefined) { b.splitT -= dt; if (b.splitT <= 0) { b.life = 0; const a = Math.atan2(b.vy, b.vx), sp = Math.hypot(b.vx, b.vy) * 1.4; for (const o of [-0.45, 0, 0.45]) shoot(b.x, b.y, a + o, sp, { color: b.color, r: 5 }); continue; } }
       b.x += b.vx * dt; b.y += b.vy * dt;
+      if (b.bounce > 0 && (b.x < WALL || b.x > W - WALL)) { b.vx *= -1; b.bounce--; b.x = clamp(b.x, WALL, W - WALL); }
+      if (b.bounce > 0 && (b.y < WALL || b.y > H - WALL)) { b.vy *= -1; b.bounce--; b.y = clamp(b.y, WALL, H - WALL); }
       if (b.x < WALL - 10 || b.x > W - WALL + 10 || b.y < WALL - 10 || b.y > H - WALL + 10) b.life = 0;
       for (const o of room.pillars) if (Math.hypot(b.x - o.x, b.y - o.y) < o.r + b.r) { b.life = 0; burst(b.x, b.y, b.color, 3, 80, 0.2, 2); }
       if (b.life > 0 && Math.hypot(b.x - p.x, b.y - p.y) < b.r * 0.8 + pr) { if (p.inv <= 0 && p.dashT <= 0) { b.life = 0; hurtPlayer(1); } }
@@ -1180,6 +1267,8 @@ const Game = (() => {
     god: () => { p.s.maxHp = 99; p.hp = 99; },
     door: i => { if (room.doors[i]) goDoor(room.doors[i]); },
     give: id => giveRelic(RELIC_BY_ID[id]),
+    forceBoss: (fl, k) => { floor = fl; floorBoss = k; bg = Draw.makeBg(W, H, FLOORS[floor], WALL); mode = 'play'; enterRoom('boss'); },
+    spawnMix: list => { for (const t of list) queueSpawn(t); room.state = 'fight'; room.waves = [[]]; room.wave = 0; },
     ents: () => ({ p: [p.x, p.y], e: enemies.map(e => [e.x, e.y]), b: eb.map(b => [b.x, b.y]) }),
   };
   return api;

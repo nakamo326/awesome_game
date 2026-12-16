@@ -154,6 +154,28 @@ const Draw = (() => {
       ctx.strokeStyle = '#aaa'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -r); ctx.quadraticCurveTo(5, -r - 8, 2, -r - 12); ctx.stroke();
       if (Math.floor(t * (e.state === 'arm' ? 20 : 6)) % 2) glowAt(ctx, '#ffae2b', 2, -r - 12, 10);
       eyes(ctx, 0, -2, dx, dy, r * 0.35, 2.6, true);
+    } else if (k === 'rat') {
+      const ang = Math.atan2(e.vy, e.vx); ctx.rotate(ang);
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 1.3, r * 0.8, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 1.1, 0, r * 0.6, 0, 7); ctx.fill();
+      ctx.fillStyle = '#e8a0a0'; ctx.beginPath(); ctx.arc(r * 0.9, -r * 0.6, r * 0.35, 0, 7); ctx.arc(r * 0.9, r * 0.6, r * 0.35, 0, 7); ctx.fill();
+      ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-r * 1.2, 0); ctx.quadraticCurveTo(-r * 2, Math.sin(ph * 15) * r, -r * 2.6, 0); ctx.stroke();
+      ctx.fillStyle = '#1a0808'; ctx.beginPath(); ctx.arc(r * 1.4, -r * 0.2, 1.6, 0, 7); ctx.arc(r * 1.4, r * 0.2, 1.6, 0, 7); ctx.fill();
+    } else if (k === 'icicle') {
+      ctx.translate(0, Math.sin(ph * 3) * 3);
+      ctx.beginPath(); ctx.moveTo(0, r * 1.4); ctx.lineTo(-r * 0.8, -r * 0.4); ctx.lineTo(0, -r * 1.1); ctx.lineTo(r * 0.8, -r * 0.4); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffffff88'; ctx.beginPath(); ctx.moveTo(-r * 1.6, -r * 0.6 + Math.sin(ph * 18) * 3); ctx.lineTo(-r * 0.6, -r * 0.2); ctx.lineTo(-r * 0.8, r * 0.3); ctx.closePath(); ctx.moveTo(r * 1.6, -r * 0.6 + Math.sin(ph * 18) * 3); ctx.lineTo(r * 0.6, -r * 0.2); ctx.lineTo(r * 0.8, r * 0.3); ctx.closePath(); ctx.fill();
+      eyes(ctx, 0, -r * 0.3, dx, dy, r * 0.28, 2.4);
+    } else if (k === 'drone') {
+      ctx.fillStyle = '#5a4a20'; ctx.fillRect(-r * 1.5, -r * 0.15, r * 3, r * 0.3);
+      ctx.fillStyle = '#ffffff99'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * r * 1.5, -r * 0.2, r * 0.7 * Math.abs(Math.sin(ph * 40)) + 1, r * 0.15, 0, 0, 7); ctx.fill(); }
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(0, 0, r * 0.85, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ff3355'; ctx.beginPath(); ctx.arc(dx * r * 0.35, dy * r * 0.35, r * 0.3, 0, 7); ctx.fill();
+    } else if (k === 'shade') {
+      ctx.globalAlpha *= 0.9;
+      ctx.beginPath(); ctx.moveTo(-r, r); ctx.quadraticCurveTo(-r * 1.1, -r * 0.6, 0, -r * 1.1); ctx.quadraticCurveTo(r * 1.1, -r * 0.6, r, r); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ff3d9a'; ctx.fillRect(-3, -r * 0.2, 6, 3);
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-r * 0.3 + dx * 2, -r * 0.55, 2, 0, 7); ctx.arc(r * 0.3 + dx * 2, -r * 0.55, 2, 0, 7); ctx.fill();
     } else if (k === 'ghost') {
       ctx.globalAlpha = 0.45 + Math.sin(ph * 3) * 0.25;
       ctx.beginPath(); ctx.moveTo(-r, -r * 0.8); ctx.quadraticCurveTo(0, r * 0.9, r, -r * 0.8); ctx.closePath(); ctx.fill();
@@ -207,6 +229,28 @@ const Draw = (() => {
       for (let i = 0; i < 3; i++) { const a = s + i * 2.09; ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.2, -r * 0.1 + Math.sin(a) * r * 0.2); ctx.lineTo(Math.cos(a) * r * 0.5, -r * 0.1 + Math.sin(a) * r * 0.5); ctx.stroke(); }
       ctx.fillStyle = '#ff3355'; ctx.beginPath(); ctx.arc(dx * r * 0.25, -r * 0.1 + dy * r * 0.25, r * 0.16, 0, 7); ctx.fill();
       if (Math.floor(t * 8) % 2) glowAt(ctx, '#ffe14a', r * 1.3, -r * 0.6, 16);
+    } else if (b.kind === 'cork') {
+      ctx.rotate(Math.sin(t * 3) * 0.08);
+      ctx.beginPath(); ctx.moveTo(-r * 0.75, -r); ctx.lineTo(r * 0.75, -r); ctx.lineTo(r * 0.95, r); ctx.lineTo(-r * 0.95, r); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#00000022'; for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.arc(Math.sin(i * 7.1) * r * 0.6, Math.cos(i * 3.3) * r * 0.8, 3, 0, 7); ctx.fill(); }
+      ctx.fillStyle = '#7a1d2e'; ctx.fillRect(-r * 0.95, -r * 1.25, r * 1.9, r * 0.3); ctx.fillStyle = '#ffcf3d'; ctx.fillRect(-r * 0.2, -r * 1.55, r * 0.4, r * 0.35);
+      eyes(ctx, 0, -r * 0.3, dx, dy, r * 0.32, r * 0.17, true);
+      ctx.strokeStyle = '#3a1a0a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-r * 0.4, r * 0.25); ctx.quadraticCurveTo(0, r * 0.05, r * 0.4, r * 0.25); ctx.stroke();
+    } else if (b.kind === 'mistral') {
+      ctx.beginPath(); ctx.ellipse(0, 0, r, r * 1.05, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#4a7a99'; ctx.lineWidth = 4; for (const yy of [-0.5, 0.5]) { ctx.beginPath(); ctx.ellipse(0, r * yy, r * 0.97, r * 0.22, 0, 0, 7); ctx.stroke(); }
+      ctx.fillStyle = '#e7f6ff'; for (let i = 0; i < 7; i++) { const x0 = -r * 0.9 + i * r * 0.3; ctx.beginPath(); ctx.moveTo(x0, r * 0.95); ctx.lineTo(x0 + r * 0.15, r * (1.3 + (i % 2) * 0.25)); ctx.lineTo(x0 + r * 0.3, r * 0.95); ctx.fill(); }
+      ctx.fillStyle = '#0d2233'; ctx.beginPath(); ctx.ellipse(0, -r * 0.05, r * 0.55, r * 0.35, 0, 0, 7); ctx.fill();
+      eyes(ctx, 0, -r * 0.1, dx, dy, r * 0.25, r * 0.13, true);
+      if (Math.random() < 0.3) Game.particle(b.x + rand(-r, r), b.y - r, rand(-10, 10), rand(-40, -15), '#e7f6ff', 0.8, 3);
+    } else if (b.kind === 'voltec') {
+      ctx.fillStyle = '#1a1626'; ctx.beginPath(); ctx.moveTo(-r * 0.9, r); ctx.lineTo(-r * 0.5, -r * 0.3); ctx.lineTo(r * 0.5, -r * 0.3); ctx.lineTo(r * 0.9, r); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-r * 0.2, -r * 0.3); ctx.lineTo(0, r * 0.3); ctx.lineTo(r * 0.2, -r * 0.3); ctx.fill();
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(0, -r * 0.7, r * 0.45, 0, 7); ctx.fill();
+      ctx.strokeStyle = c; ctx.lineWidth = 3; for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * 0.5 + Math.sin(t * 9 + i) * 0.1; ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.45, -r * 0.7 + Math.sin(a) * r * 0.45); ctx.lineTo(Math.cos(a) * r * 0.85, -r * 0.7 + Math.sin(a) * r * 0.85); ctx.stroke(); }
+      eyes(ctx, 0, -r * 0.7, dx, dy, r * 0.17, r * 0.1, true);
+      const ba = Math.sin(t * 4) * 0.9 - 0.6; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(r * 0.6, 0); ctx.lineTo(r * 0.6 + Math.cos(ba) * r * 1.1, Math.sin(ba) * r * 1.1); ctx.stroke();
+      if (Math.floor(t * 10) % 2) glowAt(ctx, '#fff36a', r * 0.6 + Math.cos(ba) * r * 1.1, Math.sin(ba) * r * 1.1, 14);
     } else {
       // last order: a living neon bottle with halo rings
       const s = b.spin || 0;

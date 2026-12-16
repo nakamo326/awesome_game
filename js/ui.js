@@ -300,6 +300,7 @@ const UI = (() => {
     Audio.S.shake();
     setTimeout(() => {
       mix.forEach(k => { p.ess[k]--; p.el[k]++; });
+      if (p.s.mixHeal && p.hp < p.s.maxHp) { p.hp = Math.min(p.s.maxHp, p.hp + p.s.mixHeal); Audio.S.heal(); }
       const r = RECIPE_BY_KEY[recipeKey(mix)];
       let row;
       if (r) {

@@ -8,9 +8,9 @@ const Save = (() => {
   const KEY = 'neonShaker.v1';
   let data = { found: [], reacts: [], best: 0, clears: 0, runs: 0, kills: 0, clearsBy: {}, settings: {}, tips: 0, tipsTotal: 0, perks: {}, chars: { mina: true }, ach: {}, stats: {} };
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) data = Object.assign(data, s); } catch (e) { /* storage unavailable */ }
-  data.settings = Object.assign({ bgm: 0.6, sfx: 0.8, shake: 1, nums: true, auto: false, glyph: true, flash: true }, data.settings);
+  data.settings = Object.assign({ bgm: 0.6, sfx: 0.8, shake: 1, nums: true, auto: false, glyph: true, flash: true, vib: true }, data.settings);
   data.settings.keys = Object.assign({ ...DEFAULT_KEYS }, data.settings.keys);
-  const fresh = () => ({ found: [], reacts: [], best: 0, clears: 0, runs: 0, kills: 0, clearsBy: {}, settings: { bgm: 0.6, sfx: 0.8, shake: 1, nums: true, auto: false, glyph: true, flash: true, keys: { ...DEFAULT_KEYS } }, tips: 0, tipsTotal: 0, perks: {}, chars: { mina: true }, ach: {}, stats: {} });
+  const fresh = () => ({ found: [], reacts: [], best: 0, clears: 0, runs: 0, kills: 0, clearsBy: {}, settings: { bgm: 0.6, sfx: 0.8, shake: 1, nums: true, auto: false, glyph: true, flash: true, vib: true, keys: { ...DEFAULT_KEYS } }, tips: 0, tipsTotal: 0, perks: {}, chars: { mina: true }, ach: {}, stats: {} });
   let ok = false;
   try { localStorage.setItem(KEY + '.t', '1'); localStorage.removeItem(KEY + '.t'); ok = true; } catch (e) { ok = false; }
   return { data, ok, write() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* ignore */ } },
@@ -84,8 +84,11 @@ const UI = (() => {
   }, true);
   function achList(back) {
     const got = ACHS.filter(a => Save.data.ach[a.id]).length;
+    const D = Save.data, S = D.stats, pt = Math.round(S.time || 0), byC = S.byChar || {};
+    const fav = Object.entries(byC).sort((a, b) => b[1] - a[1])[0];
+    const stat = [['挑戦', `${D.runs}回`], ['クリア', `${D.clears}回`], ['倒した酒の精', `${D.kills}体`], ['遊んだ時間', `${Math.floor(pt / 3600)}時間${Math.floor(pt / 60) % 60}分`], ['作ったカクテル', `${S.mixes || 0}杯`], ['もらったチップ', `${D.tipsTotal}`], ['よく選ぶバーテンダー', fav && CHAR_BY_ID[fav[0]] ? `${CHAR_BY_ID[fav[0]].name}（${fav[1]}回）` : '―'], ['ボスラッシュ最速', D.rush && D.rush.best ? `${Math.floor(D.rush.best / 60)}分${String(D.rush.best % 60).padStart(2, '0')}秒` : '―']];
     modal({ title: '実績', note: `${got} / ${ACHS.length} 達成　―　達成するとチップがもらえる。`, wide: true,
-      body: `<div id="bookList">${ACHS.map(a => { const g = !!Save.data.ach[a.id]; return `<div class="rec${g ? '' : ' un'}"><div class="nm">${g ? '★ ' : ''}${esc(a.name)}</div><div class="ds">${esc(a.desc)}</div><div class="ds" style="color:#ffc83d">チップ ${a.tips}</div></div>`; }).join('')}</div>`,
+      body: `<div class="sec">通算記録</div><div class="statList">${stat.map(([k, v]) => `<div><span>${k}</span>　<b>${esc(v)}</b></div>`).join('')}</div><div class="sec">実績</div><div id="bookList">${ACHS.map(a => { const g = !!Save.data.ach[a.id]; return `<div class="rec${g ? '' : ' un'}"><div class="nm">${g ? '★ ' : ''}${esc(a.name)}</div><div class="ds">${esc(a.desc)}</div><div class="ds" style="color:#ffc83d">チップ ${a.tips}</div></div>`; }).join('')}</div>`,
       buttons: [{ label: 'もどる', cls: 'go', fn: back }] });
   }
   function fmtFloor(fl, lp, won) { return won ? `クリア${lp ? ` +${lp}` : ''}` : `B${fl + 1}F${lp ? ` +${lp}` : ''}`; }
@@ -146,15 +149,24 @@ const UI = (() => {
   }
   // relic tooltip
   const tip = $('tip');
-  document.addEventListener('mouseover', e => {
-    const t = e.target.closest('[data-id]');
-    if (!t) { tip.classList.add('hide'); return; }
-    const r = RELIC_BY_ID[t.dataset.id];
+  let tipT = 0;
+  const showTip = t => {
+    const r = RELIC_BY_ID[t.dataset.id]; if (!r) return;
     tip.innerHTML = `<b style="color:${RARITY[r.r].color}">${esc(r.name)}</b>${esc(r.desc)}`;
     tip.classList.remove('hide');
     const wr = $('wrap').getBoundingClientRect(), br = t.getBoundingClientRect();
-    tip.style.left = Math.min(wr.width - 310, br.left - wr.left) + 'px';
-    tip.style.top = (br.top - wr.top - 70) + 'px';
+    tip.style.left = Math.max(0, Math.min(wr.width - 310, br.left - wr.left)) + 'px';
+    tip.style.top = Math.max(0, br.top - wr.top - 70) + 'px';
+  };
+  document.addEventListener('mouseover', e => {
+    const t = e.target.closest('[data-id]');
+    if (!t) { if (Date.now() > tipT) tip.classList.add('hide'); return; }
+    showTip(t);
+  });
+  // touch: tap an icon to read it
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-id]'); if (!t) return;
+    showTip(t); tipT = Date.now() + 2500; setTimeout(() => { if (Date.now() >= tipT) tip.classList.add('hide'); }, 2600);
   });
 
   function bossBar(b) {
@@ -237,7 +249,7 @@ const UI = (() => {
     const rel = Object.keys(counts).map(id => { const r = RELIC_BY_ID[id], c = RARITY[r.r].color; return `<span class="ricon" data-id="${id}" style="border-color:${c};color:${c};width:36px;height:36px;font-size:18px">${r.ic}</span>`; }).join('') || '<span class="note">まだない</span>';
     const el = ESS_IDS.map(k => `<div><span style="color:${ESS[k].color}">${ESS[k].name}（${ESS[k].full}）</span>　<b>Lv${p.el[k]}</b></div>`).join('');
     const rec = Object.entries(p.rec).map(([id, n]) => { const r = RECIPES.find(x => x.id === id); return `<div class="mixRow"><b>★${esc(r.name)}${n > 1 ? ' ×' + n : ''}</b>　${esc(r.desc)}</div>`; }).join('') || '<span class="note">名作レシピはまだない</span>';
-    return `<div class="sec">ステータス</div>${statsHTML(p)}<div class="sec">属性レベル</div><div class="statList">${el}</div><div class="sec">名作カクテル</div><div style="display:flex;flex-direction:column;gap:6px">${rec}</div><div class="sec">レリック（マウスで説明）</div><div class="relicList">${rel}</div>${setsHTML(p)}
+    return `<div class="sec">ステータス</div>${statsHTML(p)}<div class="sec">属性レベル</div><div class="statList">${el}</div><div class="sec">名作カクテル</div><div style="display:flex;flex-direction:column;gap:6px">${rec}</div><div class="sec">レリック（マウスを乗せる・タップで説明）</div><div class="relicList">${rel}</div>${setsHTML(p)}
       <p class="note">${document.body.classList.contains('touchUI') ? '画面の左側をなぞって移動 / 右側をなぞって狙って射撃（オートなら自動で狙う）/ ボタンでダッシュ・必殺技・シェイク' : (() => { const K = { ...DEFAULT_KEYS, ...(Save.data.settings.keys || {}) }; return `${[K.up, K.left, K.down, K.right].map(keyName).join('')} 移動 / マウス 照準 / 左クリック 射撃 / ${keyName(K.dash)}・右クリック ダッシュ / ${keyName(K.skill)} 必殺技 / ${keyName(K.shaker)} シェイカー / ${keyName(K.auto)} オート射撃 / M 音`; })()}</p>`;
   }
   function setsHTML(p) {
@@ -275,6 +287,10 @@ const UI = (() => {
   }
 
   // ---------- settings ----------
+  function copyText(text, okMsg = 'コピーした') {
+    const fall = () => { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } ta.remove(); toast(ok ? okMsg : 'コピーできなかった', ok ? '' : 'この環境ではクリップボードが使えない'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => toast(okMsg, ''), fall); else fall();
+  }
   function transfer(back) {
     const code = Save.exportCode();
     modal({ title: '記録の引っ越し', note: '別のブラウザや端末（PC とスマホなど）に記録を移せる。書き出したコードを、移したい先の「読み込み」に貼りつける。', wide: true,
@@ -296,16 +312,16 @@ const UI = (() => {
     const row = (id, label, v) => `<label class="set"><span>${label}</span><input type="range" id="${id}" min="0" max="100" step="5" value="${Math.round(v * 100)}"><b id="${id}V">${Math.round(v * 100)}%</b></label>`;
     const chk = (id, label, v) => `<label class="set"><span>${label}</span><input type="checkbox" id="${id}" ${v ? 'checked' : ''}></label>`;
     modal({ title: '設定', note: '変更はすぐに反映され、このブラウザに保存される。',
-      body: row('sBgm', 'BGM', st.bgm) + row('sSfx', '効果音', st.sfx) + row('sShake', '画面の揺れ', st.shake) + chk('sNums', 'ダメージ数字を表示', st.nums) + chk('sAuto', 'オート射撃を最初からON', st.auto) + chk('sGlyph', '属性を記号でも表示（▲◆ϟ●✦）', st.glyph) + chk('sFlash', '被弾時の画面フラッシュ（OFFで弱める）', st.flash) +
+      body: row('sBgm', 'BGM', st.bgm) + row('sSfx', '効果音', st.sfx) + row('sShake', '画面の揺れ', st.shake) + chk('sNums', 'ダメージ数字を表示', st.nums) + chk('sAuto', 'オート射撃を最初からON', st.auto) + chk('sGlyph', '属性を記号でも表示（▲◆ϟ●✦）', st.glyph) + chk('sFlash', '被弾時の画面フラッシュ（OFFで弱める）', st.flash) + chk('sVib', '振動（ゲームパッド・スマホ）', st.vib !== false) +
         `<div class="keys"><div class="sec">キー設定（クリックして新しいキーを押す。矢印キーでの移動はいつでも使える）</div>${Object.keys(DEFAULT_KEYS).map(a => `<button class="kb" data-a="${a}"><span>${KEY_LABELS[a]}</span><b>${keyName(st.keys[a])}</b></button>`).join('')}<button class="kb" id="kReset"><span>初期設定に戻す</span></button></div>` +
         `<p class="note">ゲームパッド：左スティック 移動／右スティック 照準と射撃／A・LB ダッシュ／B 必殺技／X シェイカー／Y オート射撃／Start 一時停止。メニューは十字キーで選んで A で決定。</p>`,
       buttons: [{ label: 'もどる', cls: 'go', fn: back }, { label: 'フルスクリーン', fn: () => { const el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); } }, { label: '記録を消す', fn: () => ask('記録を消す', 'すべての記録（チップ・解放・実績・レシピ帳・中断データ）を消します。元に戻せません。', () => { Save.reset(); Audio.setVol(Save.data.settings.bgm, Save.data.settings.sfx); toast('記録を消した', 'はじめからどうぞ'); settings(back); }, () => settings(back), '消す') }, { label: 'チュートリアルをもう一度', fn: () => { Save.data.stats.tut = {}; Save.write(); toast('チュートリアル', '次のプレイでヒントがもう一度出る'); } }, { label: '記録の引っ越し', fn: () => transfer(() => settings(back)) }] });
     const upd = () => {
-      st.bgm = $('sBgm').value / 100; st.sfx = $('sSfx').value / 100; st.shake = $('sShake').value / 100; st.nums = $('sNums').checked; st.auto = $('sAuto').checked; st.glyph = $('sGlyph').checked; st.flash = $('sFlash').checked;
+      st.bgm = $('sBgm').value / 100; st.sfx = $('sSfx').value / 100; st.shake = $('sShake').value / 100; st.nums = $('sNums').checked; st.auto = $('sAuto').checked; st.glyph = $('sGlyph').checked; st.flash = $('sFlash').checked; st.vib = $('sVib').checked;
       ['sBgm', 'sSfx', 'sShake'].forEach(id => $(id + 'V').textContent = $(id).value + '%');
       Audio.setVol(st.bgm, st.sfx); Save.write();
     };
-    ['sBgm', 'sSfx', 'sShake', 'sNums', 'sAuto', 'sGlyph', 'sFlash'].forEach(id => $(id).oninput = upd);
+    ['sBgm', 'sSfx', 'sShake', 'sNums', 'sAuto', 'sGlyph', 'sFlash', 'sVib'].forEach(id => $(id).oninput = upd);
     $('mBody').querySelectorAll('.kb[data-a]').forEach(btn => btn.onclick = () => {
       Audio.S.click(); capture = btn.dataset.a; btn.querySelector('b').textContent = 'キーを押す…'; btn.classList.add('wait');
     });
@@ -502,5 +518,5 @@ const UI = (() => {
   $('bSet').onclick = () => { $('title').classList.add('hide'); settings(() => { close(); showTitle(); }); };
   document.querySelectorAll('.back').forEach(b => b.onclick = () => { b.closest('.ov').classList.add('hide'); });
 
-  return { capturing: () => !!capture, ask, toast, hint, achList, history, dailyView, card, chooseChar, padFocus, padPress, padBack, settings, blocking, hud, hudTick, relics, bossBar, banner, fade, flashHurt, modal, close, relicChoice, shop, buildView, runSummary, showTitle, showBook, openBar };
+  return { copyText, capturing: () => !!capture, ask, toast, hint, achList, history, dailyView, card, chooseChar, padFocus, padPress, padBack, settings, blocking, hud, hudTick, relics, bossBar, banner, fade, flashHurt, modal, close, relicChoice, shop, buildView, runSummary, showTitle, showBook, openBar };
 })();

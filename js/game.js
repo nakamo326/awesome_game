@@ -531,6 +531,13 @@ const Game = (() => {
     if (e.type === 'bomber') explode(e.x, e.y, 80, 30 + floor * 10, '#ffd23f', e);
   }
 
+  function rumble(ms, s = 0.6) {
+    if (Save.data.settings.vib === false) return;
+    try {
+      if (pad.on) { const gps = navigator.getGamepads ? navigator.getGamepads() : []; for (const gp of gps) if (gp && gp.connected && gp.vibrationActuator && gp.vibrationActuator.playEffect) { gp.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: s, weakMagnitude: s * 0.6 }).catch(() => {}); break; } }
+      else if (touch.on && navigator.vibrate) navigator.vibrate(ms);
+    } catch (e) { /* not supported */ }
+  }
   function hurtPlayer(n = 1, force = false) {
     if (!force && (p.inv > 0 || p.dashT > 0)) return;
     if (!force && p.s.block && Math.random() < p.s.block) { p.inv = 0.5; num(p.x, p.y - 26, 'ブロック', '#ffc83d', 16); ring(p.x, p.y, 30, '#ffc83d'); Audio.S.crit(); return; }
@@ -538,7 +545,7 @@ const Game = (() => {
     if (p.hp <= 0 && R('dragon') && p.saves < R('dragon')) { p.saves++; p.hp = 1; UI.banner('竜の息吹', '致命傷を耐えた！'); }
     if (p.hp <= 0 && p.s.revive > 0) { p.s.revive--; p.hp = p.s.maxHp; p.inv = 2.5; UI.banner('不死鳥の羽', 'ハート全回復で立ち上がった！'); burst(p.x, p.y, '#ffae2b', 60, 400, 1); eb = []; }
     p.inv = diff.inv * p.s.invMul;
-    addShake(10); hitstop = 0.08; Audio.S.hurt();
+    addShake(10); hitstop = 0.08; Audio.S.hurt(); rumble(140, 0.9);
     burst(p.x, p.y, '#ff4f7a', 20, 240, 0.5);
     if (p.s.clearOnHit) { for (const b of eb) burst(b.x, b.y, '#bdf3ff', 2, 80, 0.3); eb = []; }
     if (R('dragon')) explode(p.x, p.y, 170, (60 + st.dmg() * 3) * R('dragon'), '#ff6a3d', null);
@@ -632,11 +639,11 @@ const Game = (() => {
         if (e.state === 'under') {
           e.air = true; e.inv = 0.2; mx = ux; my = uy;
           if (Math.random() < 0.25) particle(e.x + rand(-8, 8), e.y + 6, rand(-30, 30), rand(-50, -20), '#8a5a2a', 0.4, 2.5);
-          if (e.t <= 0 || d < 70) { e.state = 'pop'; e.t = 0.5; e.air = false; e.inv = 0; }
+          if (e.t <= 0 || d < 115) { e.state = 'pop'; e.t = 0.6; e.air = false; e.inv = 0; }
         } else if (e.state === 'pop') {
           mx = 0; my = 0; e.vx *= 0.7; e.vy *= 0.7;
           warns.push({ circle: true, x: e.x, y: e.y, r: 34, t: dt * 1.5, color: '#c98a52' });
-          if (e.t <= 0) { e.state = 'up'; e.air = false; e.inv = 0; e.t = 1.7; burst(e.x, e.y, '#8a5a2a', 14, 160, 0.4); ringShot(e.x, e.y, e.elite ? 12 : 7, 150 * bspd(), Math.random(), { color: '#e0a060' }); }
+          if (e.t <= 0) { e.state = 'up'; e.air = false; e.inv = 0; e.t = 1.7; burst(e.x, e.y, '#8a5a2a', 14, 160, 0.4); ringShot(e.x, e.y, e.elite ? 12 : diff.id === 'soft' ? 5 : floor === 0 ? 6 : 7, (floor === 0 || diff.id === 'soft' ? 115 : 140) * bspd(), Math.random(), { color: '#e0a060' }); }
         } else { mx = 0; my = 0; if (e.t <= 0) { e.state = 'under'; e.t = rand(1.6, 2.4) * ef(); burst(e.x, e.y, '#8a5a2a', 10, 120, 0.3); } }
         break;
       }
@@ -923,7 +930,7 @@ const Game = (() => {
     for (const x of eb) burst(x.x, x.y, b.color, 1, 60, 0.3);
     eb = []; boss = null; UI.bossBar(null);
     for (const e of enemies) if (!e.dead && e !== b) { e.dead = true; burst(e.x, e.y, e.color, 12, 200); }
-    hitstop = 0.25; slow = 1.4; addShake(18); Audio.S.boom(); Audio.music(floor);
+    hitstop = 0.25; slow = 1.4; addShake(18); Audio.S.boom(); Audio.music(floor); rumble(350, 1);
     for (let i = 0; i < 6; i++) later(i * 120, () => explode(b.x + rand(-60, 60), b.y + rand(-60, 60), 70, 0, b.color, null));
     burst(b.x, b.y, b.color, 90, 520, 1.2, 5);
     dropCoins(b.x, b.y, 15 + floor * 5);
@@ -1018,7 +1025,7 @@ const Game = (() => {
     const tips = payTips(true);
     const fmt = s => `${Math.floor(s / 60)}分${String(s % 60).padStart(2, '0')}秒`;
     UI.modal({ title: 'ボスラッシュ制覇！', noteHTML: `<b style="color:#ffc83d">タイム ${fmt(t)}</b>${first ? '　<span style="color:#ff4fa6">最速記録！</span>' : `　（最速 ${fmt(D.rush.best)}）`}　被弾 ${p.hits}回　チップ +${tips}（所持 ${D.tips}）`, body: UI.runSummary(p, runTime, floor, 0),
-      buttons: [{ label: 'もう一度', cls: 'big', fn: () => { UI.close(); newRun(); } }, { label: 'タイトルへ', fn: () => { UI.close(); toTitle(); } }] });
+      buttons: [{ label: 'もう一度', cls: 'big', fn: () => { UI.close(); newRun(); } }, { label: 'タイトルへ', fn: () => { UI.close(); toTitle(); } }, { label: '結果をコピー', fn: () => UI.copyText(shareText('ボスラッシュ制覇', `タイム ${fmt(t)}`), '結果をコピーした') }] });
   }
   function saveCkpt() {
     const sp = JSON.parse(JSON.stringify(p, (k, v) => (k === 'dashHit' || k === 'afterimg') ? undefined : v));
@@ -1084,6 +1091,7 @@ const Game = (() => {
           buttons: [
             { label: 'おかわり（敵を強くして続ける）', cls: 'big', fn: () => { UI.close(); loop++; floor = 0; UI.openBar('loop', startFloor); } },
             { label: '閉店する（タイトルへ）', fn: () => { UI.close(); clearCkpt(); toTitle(); } },
+            { label: '結果をコピー', fn: () => UI.copyText(shareText(trueEnd ? '真のエンディング' : loop ? `おかわり${loop}杯目クリア` : 'クリア', `評価${rank}`), '結果をコピーした') },
           ] });
       }, true);
       return;
@@ -1106,6 +1114,7 @@ const Game = (() => {
     const prog = floor * 7 + roomIdx + loop * 28 + (won ? 7 : 0);
     const h = { t: Date.now(), d: runCfg.d, rush: runCfg.rush ? rushStage + (won ? 0 : 1) : 0, rn: runCfg.rush ? rushList.length : 0, heat: runCfg.heat, daily: runCfg.daily ? runCfg.daily.key : null, c: charId, fl: floor, lp: loop, won, kills: p.kills, time: Math.round(runTime), relics: p.relics.slice(-8), el: { ...p.el }, rec: Object.keys(p.rec) };
     D.hist = [h, ...(D.hist || [])].slice(0, 10);
+    D.stats.time = (D.stats.time || 0) + runTime - (p.recT || 0); p.recT = runTime; D.stats.byChar = D.stats.byChar || {}; if (!p.recC) { p.recC = 1; D.stats.byChar[charId] = (D.stats.byChar[charId] || 0) + 1; } D.stats.mixes = (D.stats.mixes || 0) + p.mixes.length - (p.recM || 0); p.recM = p.mixes.length;
     if (runCfg.daily) { D.daily = D.daily || {}; const k = runCfg.daily.key; if (!D.daily[k] || D.daily[k].prog < prog) D.daily[k] = { prog, fl: floor, lp: loop, won }; }
     Save.write();
   }
@@ -1122,8 +1131,15 @@ const Game = (() => {
     setTimeout(() => {
       UI.hud(false);
       UI.modal({ title: '酔いつぶれた…', note: `${runCfg.rush ? `ボスラッシュ ${rushStage + 1} / ${rushList.length} 戦目で倒れた。` : `B${floor + 1}F ${FLOORS[floor].name}${loop ? `（おかわり${loop}杯目）` : ''} の ${roomIdx + 1} 部屋目で倒れた。`}チップ +${tips}（所持 ${Save.data.tips}）`, body: UI.runSummary(p, runTime, floor, loop),
-        buttons: [{ label: 'もう一杯（再挑戦）', cls: 'big', fn: () => { UI.close(); newRun(); } }, { label: 'タイトルへ', fn: () => { UI.close(); toTitle(); } }] });
+        buttons: [{ label: 'もう一杯（再挑戦）', cls: 'big', fn: () => { UI.close(); newRun(); } }, { label: 'タイトルへ', fn: () => { UI.close(); toTitle(); } }, { label: '結果をコピー', fn: () => UI.copyText(shareText(runCfg.rush ? `ボスラッシュ ${rushStage + 1}/${rushList.length}戦目で酔いつぶれた` : `B${floor + 1}F${loop ? ` +${loop}` : ''}で酔いつぶれた`), '結果をコピーした') }] });
     }, 900);
+  }
+  function shareText(head, extra = '') {
+    const c = CHAR_BY_ID[charId], m = Math.floor(runTime / 60), s = Math.floor(runTime % 60);
+    const mode = runCfg.rush ? 'ボスラッシュ' : runCfg.daily ? `本日のスペシャル ${runCfg.daily.key}` : DIFFS[runCfg.d].name + (runCfg.heat ? ` ラストコールLv${runCfg.heat}` : '');
+    const rec = Object.keys(p.rec).map(id => RECIPES.find(r => r.id === id)).filter(Boolean).map(r => '★' + r.name).join(' ');
+    const els = ESS_IDS.filter(k => p.el[k]).map(k => GLYPH[k] + p.el[k]).join(' ');
+    return [`🍸 NEON SHAKER ― ${head}${extra ? ' ' + extra : ''}`, `${c ? c.name : ''} / ${mode} / ${m}分${String(s).padStart(2, '0')}秒 / 撃破${p.kills} / 被弾${p.hits}`, els, rec, p.sets && p.sets.length ? '◆' + p.sets.map(id => SET_BY_ID[id].name).join(' ◆') : '', '#ネオンシェイカー'].filter(Boolean).join('\n');
   }
   function toTitle() { timers = []; mode = 'title'; UI.hud(false); UI.bossBar(null); UI.showTitle(); Audio.music(4); }
 
@@ -1627,7 +1643,7 @@ const Game = (() => {
     if (mode !== 'play' || transition || UI.blocking() || !room) return;
     const S = SKILLS[charId]; if (p.sk < skNeed()) { Audio.S.deny(); return; }
     p.sk = skNeed() * p.s.skKeep; if (p.s.skInv) p.inv = Math.max(p.inv, p.s.skInv);
-    if (p.s.skTip) { p.coins += 6 * p.s.skTip; if (p.hp < p.s.maxHp) { p.hp++; Audio.S.heal(); } } addShake(8); UI.banner(S.name, '', 0.9);
+    if (p.s.skTip) { p.coins += 6 * p.s.skTip; if (p.hp < p.s.maxHp) { p.hp++; Audio.S.heal(); } } addShake(8); rumble(90, 0.5); UI.banner(S.name, '', 0.9);
     const a = p.aim;
     if (charId === 'mina') {
       for (let i = 0; i < 24; i++) { const b = i * 6.283 / 24; pb.push({ x: p.x, y: p.y, vx: Math.cos(b) * 520, vy: Math.sin(b) * 520, r: 7, dmg: st.dmg() * 1.5, life: 0.9, pierce: 1, bounce: 0, homing: 0, hit: [], gen: 1, frac: 0 }); }

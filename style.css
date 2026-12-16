@@ -208,3 +208,4 @@ body.touchUI #wrap{cursor:auto}
   button{min-height:36px;padding:.4em .9em}
 }
 .xcode{width:100%;box-sizing:border-box;background:#0b0816;color:#d8cff3;border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.4 monospace;resize:vertical;word-break:break-all;user-select:text;-webkit-user-select:text}
+#ver{margin-top:10px;font-size:11px;color:#ffffff44;letter-spacing:.05em}

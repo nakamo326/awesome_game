@@ -223,7 +223,7 @@ const UI = (() => {
     const el = ESS_IDS.map(k => `<div><span style="color:${ESS[k].color}">${ESS[k].name}（${ESS[k].full}）</span>　<b>Lv${p.el[k]}</b></div>`).join('');
     const rec = Object.entries(p.rec).map(([id, n]) => { const r = RECIPES.find(x => x.id === id); return `<div class="mixRow"><b>★${esc(r.name)}${n > 1 ? ' ×' + n : ''}</b>　${esc(r.desc)}</div>`; }).join('') || '<span class="note">名作レシピはまだない</span>';
     return `<div class="sec">ステータス</div>${statsHTML(p)}<div class="sec">属性レベル</div><div class="statList">${el}</div><div class="sec">名作カクテル</div><div style="display:flex;flex-direction:column;gap:6px">${rec}</div><div class="sec">レリック（マウスで説明）</div><div class="relicList">${rel}</div>${setsHTML(p)}
-      <p class="note">${(() => { const K = { ...DEFAULT_KEYS, ...(Save.data.settings.keys || {}) }; return `${[K.up, K.left, K.down, K.right].map(keyName).join('')} 移動 / マウス 照準 / 左クリック 射撃 / ${keyName(K.dash)}・右クリック ダッシュ / ${keyName(K.skill)} 必殺技 / ${keyName(K.shaker)} シェイカー / ${keyName(K.auto)} オート射撃 / M 音`; })()}</p>`;
+      <p class="note">${document.body.classList.contains('touchUI') ? '画面の左側をなぞって移動 / 右側をなぞって狙って射撃（オートなら自動で狙う）/ ボタンでダッシュ・必殺技・シェイク' : (() => { const K = { ...DEFAULT_KEYS, ...(Save.data.settings.keys || {}) }; return `${[K.up, K.left, K.down, K.right].map(keyName).join('')} 移動 / マウス 照準 / 左クリック 射撃 / ${keyName(K.dash)}・右クリック ダッシュ / ${keyName(K.skill)} 必殺技 / ${keyName(K.shaker)} シェイカー / ${keyName(K.auto)} オート射撃 / M 音`; })()}</p>`;
   }
   function setsHTML(p) {
     const done = (p.sets || []).map(id => SET_BY_ID[id]);

@@ -177,3 +177,33 @@ label.set input[type=checkbox]{width:24px;height:24px;accent-color:#ff3d9a}
 .setH{margin-top:6px;font-size:13px;color:#ffc83d;border-top:1px dashed #ffc83d44;padding-top:5px}
 .setH.done{font-weight:700;text-shadow:0 0 8px #ffc83d88}
 .setH.dim{color:#bba;opacity:.75}
+/* touch controls */
+#touch{position:absolute;inset:0;display:none;pointer-events:none;z-index:6}
+#touch.on{display:block}
+.tZone{position:absolute;top:14%;bottom:0;pointer-events:auto;touch-action:none}
+#tL{left:0;width:48%}
+#tR{right:0;width:52%}
+.tBase{position:absolute;width:20cqw;height:20cqw;margin:-10cqw 0 0 -10cqw;border-radius:50%;border:2px solid #ffffff33;background:#ffffff0d;display:none}
+.tBase.on{display:block}
+.tKnob{position:absolute;left:50%;top:50%;width:8cqw;height:8cqw;margin:-4cqw 0 0 -4cqw;border-radius:50%;background:#38f0ff55;border:2px solid #38f0ffaa}
+#tR .tKnob{background:#ff4f7a55;border-color:#ff4f7aaa}
+.tBtn{position:absolute;pointer-events:auto;touch-action:none;min-height:0;box-sizing:border-box;border-radius:50%;border:2px solid #ffffff44;background:#0b0816aa;color:#fff;font:800 1.5cqw 'M PLUS Rounded 1c',sans-serif;width:8.5cqw;height:8.5cqw;padding:0;opacity:.85}
+#tDash{right:2.5cqw;bottom:3cqw;width:10.5cqw;height:10.5cqw;border-color:#38f0ffaa;color:#38f0ff}
+#tSkill{right:14.5cqw;bottom:2.5cqw;border-color:#ffc83d88;color:#ffc83d}
+#tSkill.rdy{background:#ffc83d33;box-shadow:0 0 1.5cqw #ffc83d}
+#tShake{right:3.5cqw;bottom:15.5cqw;border-color:#c070ff88;color:#c070ff}
+#tShake:not(.rdy){opacity:.3}
+#tShake.rdy{box-shadow:0 0 1.2cqw #c070ff}
+#tAuto{right:14.5cqw;bottom:13cqw;width:7cqw;height:7cqw;font-size:1.3cqw}
+#tPause{right:1.2cqw;top:9cqw;width:6.5cqw;height:6.5cqw;font-size:2cqw}
+body.touchUI #wrap{cursor:auto}
+@media (orientation:portrait) and (pointer:coarse){body::after{content:'横向きにすると大きく遊べます';position:fixed;left:0;right:0;bottom:12px;text-align:center;color:#ffffffaa;font:14px sans-serif}}
+.ov{align-items:safe center;justify-items:safe center}
+/* small screens (phones in landscape) */
+@media (max-height:520px){
+  body{font-size:13px}
+  .card .ds,.rec .ds,.mixRow{font-size:12px}
+  .ov{padding:1.2cqw}
+  .panel h2,#mTitle{font-size:20px;margin:0 0 4px}
+  button{min-height:36px;padding:.4em .9em}
+}

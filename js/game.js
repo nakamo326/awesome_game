@@ -1056,12 +1056,12 @@ const Game = (() => {
 
   // ---------- tutorial (first runs) ----------
   const TUT = [
-    { id: 'move', text: '{up}{left}{down}{right} で移動、マウスで狙って 左クリック で射撃（{auto} でオート射撃）', pad: '左スティックで移動、右スティックで狙って射撃', when: () => floor === 0 && roomIdx === 0 && room.t > 0.6 },
-    { id: 'dash', text: '{dash} か 右クリック でダッシュ。ダッシュ中は無敵！', pad: 'A / LB でダッシュ。ダッシュ中は無敵！', when: () => floor === 0 && roomIdx === 0 && room.t > 7 },
+    { id: 'move', text: '{up}{left}{down}{right} で移動、マウスで狙って 左クリック で射撃（{auto} でオート射撃）', pad: '左スティックで移動、右スティックで狙って射撃', tc: '画面の左側をなぞって移動、右側をなぞって狙って射撃', when: () => floor === 0 && roomIdx === 0 && room.t > 0.6 },
+    { id: 'dash', text: '{dash} か 右クリック でダッシュ。ダッシュ中は無敵！', pad: 'A / LB でダッシュ。ダッシュ中は無敵！', tc: '右下の「ダッシュ」で回避。ダッシュ中は無敵！', when: () => floor === 0 && roomIdx === 0 && room.t > 7 },
     { id: 'drop', text: '色つきのしずく＝エッセンス。バーで3つ混ぜてカクテルにする', pad: null, when: () => pickups.some(k => k.kind === 'ess') },
-    { id: 'field', text: '部屋をクリアしたら {shaker} でその場でシェイク（フィールドシェイカー）', pad: '部屋をクリアしたら X でその場でシェイク', when: () => room.state === 'clear' && ESS_IDS.reduce((a, k) => a + p.ess[k], 0) >= 3 },
+    { id: 'field', text: '部屋をクリアしたら {shaker} でその場でシェイク（フィールドシェイカー）', pad: '部屋をクリアしたら X でその場でシェイク', tc: '部屋をクリアしたら「シェイク」ボタンでその場で調合', when: () => room.state === 'clear' && ESS_IDS.reduce((a, k) => a + p.ess[k], 0) >= 3 },
     { id: 'door', text: '扉のアイコンで次の部屋の種類がわかる。上のルート表示で残り部屋を確認', pad: null, when: () => room.state === 'clear' && room.doors.length > 1 },
-    { id: 'skill', text: '技ゲージが満タン！ {skill} で必殺技（バーテンダーごとに違う）', pad: '技ゲージが満タン！ B ボタンで必殺技', when: () => p.sk >= skNeed() },
+    { id: 'skill', text: '技ゲージが満タン！ {skill} で必殺技（バーテンダーごとに違う）', pad: '技ゲージが満タン！ B ボタンで必殺技', tc: '技ゲージが満タン！「必殺技」ボタンで発動', when: () => p.sk >= skNeed() },
     { id: 'barrel', text: '赤い樽は撃つと爆発する。敵を巻き込もう（近くにいると自分も痛い）', pad: null, when: () => room.pillars.some(o => o.barrel) && room.t > 1.5 },
     { id: 'ice', text: '氷の床では自分は滑って速くなり、敵は凍えて遅くなる（氷の反応も起きる）', pad: null, when: () => (room.haz || []).some(h => h.k === 'ice') && room.t > 1.5 },
     { id: 'coil', text: '黄色い線が光ったら、テスラコイルの放電が来る。敵もしびれる', pad: null, when: () => (room.haz || []).some(h => h.k === 'coil') && room.t > 1.2 },
@@ -1071,7 +1071,7 @@ const Game = (() => {
   function tutorial(dt) {
     tutT -= dt; if (tutT > 0 || !room) return;
     const done = Save.data.stats.tut = Save.data.stats.tut || {};
-    for (const s of TUT) if (!done[s.id] && s.when()) { done[s.id] = 1; Save.write(); UI.hint((pad.on && s.pad) || s.text.replace(/\{(\w+)\}/g, (_, a) => keyName(Save.data.settings.keys[a])), 6); tutT = 6.5; return; }
+    for (const s of TUT) if (!done[s.id] && s.when()) { done[s.id] = 1; Save.write(); UI.hint((touch.on && s.tc) || (pad.on && s.pad) || s.text.replace(/\{(\w+)\}/g, (_, a) => keyName(Save.data.settings.keys[a])), 6); tutT = 6.5; return; }
   }
 
   // game-time timers: advance only while playing, dropped on death / title / new run
@@ -1128,9 +1128,14 @@ const Game = (() => {
     const KB = Save.data.settings.keys;
     if (k[KB.up] || k.ArrowUp) my -= 1; if (k[KB.down] || k.ArrowDown) my += 1; if (k[KB.left] || k.ArrowLeft) mx -= 1; if (k[KB.right] || k.ArrowRight) mx += 1;
     if (pad.on) { mx += pad.lx; my += pad.ly; }
+    if (touch.on) { mx += touch.lx; my += touch.ly; }
     const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; }
     p.moving = ml > 0.1;
     if (pad.on && pad.aimOn) { input.mx = p.x + Math.cos(pad.aim) * 120; input.my = p.y + Math.sin(pad.aim) * 120; }
+    if (touch.on) {
+      if (touch.aimOn) { input.mx = p.x + Math.cos(touch.aim) * 120; input.my = p.y + Math.sin(touch.aim) * 120; }
+      else { let best = null, bd = 1e9; for (const e of enemies) { if (e.dead) continue; const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd) { bd = d; best = e; } } if (best) { input.mx = best.x; input.my = best.y; } }
+    }
     p.aim = Math.atan2(input.my - p.y, input.mx - p.x);
     if (p.hp <= Math.max(1, Math.floor(p.s.maxHp / 4))) { p.beatT = (p.beatT || 0) - dt; if (p.beatT <= 0) { p.beatT = 0.95; Audio.S.beat(); } }
     if (p.inv > 0) p.inv -= dt;
@@ -1145,7 +1150,8 @@ const Game = (() => {
       const ice = (p.onIce ? 1.3 : 1) * (p.buffT > 0 ? 1.3 : 1); p.onIce = false;
       p.x += mx * p.s.speed * ice * dt; p.y += my * p.s.speed * ice * dt;
       if (ice > 1 && p.moving && Math.random() < 0.3) particle(p.x, p.y + 8, -mx * 60, -my * 60, '#bdf3ff', 0.3, 2);
-      if ((input.right || k[KB.dash] || pad.dash) && p.dashCdT <= 0) {
+      if ((input.right || k[KB.dash] || pad.dash || touch.dash) && p.dashCdT <= 0) {
+        touch.dash = false;
         const d = ml > 0.2 ? [mx / ml, my / ml] : [Math.cos(p.aim), Math.sin(p.aim)];
         p.dashDir = d; p.dashT = 0.16; p.dashCdT = st.dashCd(); p.inv = Math.max(p.inv, p.s.dashInv); p.dashHit.clear(); Audio.S.dash();
         if (R('mirage')) { p.decoys = (p.decoys || []).filter(q => q.t > 0).slice(-2); p.decoys.push({ x: p.x, y: p.y, t: 2.5, ft: 0 }); }
@@ -1156,7 +1162,7 @@ const Game = (() => {
     for (const a of p.afterimg) a.t -= dt; p.afterimg = p.afterimg.filter(a => a.t > 0);
     // shooting
     p.fireT -= dt;
-    const firing = (input.down || input.auto || pad.fire) && room.state !== 'special';
+    const firing = (input.down || input.auto || pad.fire || touch.fire) && room.state !== 'special';
     if (firing && p.fireT <= 0) { fire(); p.fireT = 1 / st.rate(); }
     // recipe timers
     if (R('storm')) { p.stormT -= dt; if (p.stormT <= 0) { p.stormT = 0.7 / R('storm'); const live = enemies.filter(e => !e.dead); if (live.length) { const e = pick(live); bolt(e.x + rand(-30, 30), WALL, e.x, e.y, '#ffe14a'); bolt(e.x + rand(-30, 30), WALL, e.x, e.y, '#fff7b0'); damage(e, (25 + 4 * p.el.volt) * st.pow(), false, '#ffe14a'); burst(e.x, e.y, '#ffe14a', 10, 200, 0.3); Audio.S.zap(); } } }
@@ -1424,7 +1430,7 @@ const Game = (() => {
     if (room.state === 'clear' && mode === 'play') {
       const tot = ESS_IDS.reduce((a, k) => a + p.ess[k], 0);
       ctx.textAlign = 'center'; ctx.font = 'bold 16px "M PLUS Rounded 1c", sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = '#000';
-      const msg = tot >= 3 ? `${pad.on ? 'X ボタン' : keyName(Save.data.settings.keys.shaker) + ' キー'}：シェイカーで調合（雫 ${tot}）` : `雫 ${tot}／3 ― 調合には3つ必要`;
+      const msg = tot >= 3 ? `${touch.on ? 'シェイクボタン' : pad.on ? 'X ボタン' : keyName(Save.data.settings.keys.shaker) + ' キー'}：シェイカーで調合（雫 ${tot}）` : `雫 ${tot}／3 ― 調合には3つ必要`;
       ctx.globalAlpha = tot >= 3 ? 0.75 + Math.sin(time * 5) * 0.25 : 0.6;
       ctx.strokeText(msg, W / 2, H - WALL - 14); ctx.fillStyle = tot >= 3 ? '#ffc83d' : '#d8cff3'; ctx.fillText(msg, W / 2, H - WALL - 14); ctx.globalAlpha = 1;
     }
@@ -1486,6 +1492,7 @@ const Game = (() => {
   function frame(now) {
     let dt = Math.min(1 / 30, (now - lastT) / 1000); lastT = now;
     pollPad();
+    if (touch.on) { const show = mode === 'play' && !UI.blocking(); if (show !== tEl.classList.contains('on')) { tEl.classList.toggle('on', show); if (!show) { touch.fire = false; touch.lx = touch.ly = 0; touch.aimOn = false; tEl.querySelectorAll('.tBase').forEach(b => b.classList.remove('on')); } } if (show) { const rdy = p && p.sk >= skNeed(); tSk.classList.toggle('rdy', !!rdy); tSh.classList.toggle('rdy', !!(room && room.state === 'clear')); } }
     if (slow > 0) { slow -= dt; dt *= 0.3; }
     if (mode === 'title') time += dt;
     if (mode === 'play' && !transition && !UI.blocking()) {
@@ -1559,6 +1566,43 @@ const Game = (() => {
   // ---------- input ----------
   function toCanvas(e) { const r = cv.getBoundingClientRect(); input.mx = (e.clientX - r.left) / r.width * W; input.my = (e.clientY - r.top) / r.height * H; }
   window.addEventListener('mousemove', toCanvas);
+  // ---------- touch (virtual twin sticks) ----------
+  const touch = { on: false, lx: 0, ly: 0, aim: 0, aimOn: false, fire: false, dash: false };
+  const tEl = document.getElementById('touch'), tSk = document.getElementById('tSkill'), tSh = document.getElementById('tShake');
+  function stick(zoneId, onMove, onEnd) {
+    const z = document.getElementById(zoneId), base = z.querySelector('.tBase'), knob = z.querySelector('.tKnob');
+    let id = null, ox = 0, oy = 0;
+    const R = () => z.getBoundingClientRect().height * 0.16;
+    z.addEventListener('touchstart', e => {
+      e.preventDefault(); Audio.init(); if (id !== null) return;
+      const t = e.changedTouches[0]; id = t.identifier; const r = z.getBoundingClientRect();
+      ox = t.clientX; oy = t.clientY;
+      base.style.left = (t.clientX - r.left) + 'px'; base.style.top = (t.clientY - r.top) + 'px'; base.classList.add('on'); knob.style.transform = '';
+      onMove(0, 0, 0);
+    }, { passive: false });
+    z.addEventListener('touchmove', e => {
+      e.preventDefault();
+      for (const t of e.changedTouches) if (t.identifier === id) {
+        let dx = t.clientX - ox, dy = t.clientY - oy; const m = Math.hypot(dx, dy), rr = R();
+        if (m > rr) { dx *= rr / m; dy *= rr / m; }
+        knob.style.transform = `translate(${dx}px,${dy}px)`;
+        onMove(dx / rr, dy / rr, Math.min(1, m / rr));
+      }
+    }, { passive: false });
+    const end = e => { for (const t of e.changedTouches) if (t.identifier === id) { id = null; base.classList.remove('on'); onEnd(); } };
+    z.addEventListener('touchend', end); z.addEventListener('touchcancel', end);
+  }
+  stick('tL', (x, y, m) => { const dz = m < 0.18 ? 0 : 1; touch.lx = x * dz; touch.ly = y * dz; }, () => { touch.lx = touch.ly = 0; });
+  stick('tR', (x, y, m) => { touch.fire = true; if (m > 0.2) { touch.aimOn = true; touch.aim = Math.atan2(y, x); } }, () => { touch.fire = false; touch.aimOn = false; });
+  const tBtn = (id, fn) => document.getElementById(id).addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); Audio.init(); fn(); }, { passive: false });
+  tBtn('tDash', () => { touch.dash = true; });
+  tBtn('tSkill', () => useSkill());
+  tBtn('tShake', () => openField());
+  tBtn('tPause', () => pause());
+  tBtn('tAuto', () => { if (mode !== 'play') return; input.auto = !input.auto; UI.banner(input.auto ? 'オート射撃 ON（自動で狙う）' : 'オート射撃 OFF', '', 0.8); });
+  window.addEventListener('touchstart', () => { if (!touch.on) { touch.on = true; document.body.classList.add('touchUI'); } }, { passive: true, capture: true });
+  window.addEventListener('pointermove', e => { if (touch.on && e.pointerType === 'mouse' && (e.movementX || e.movementY)) { touch.on = false; touch.lx = touch.ly = 0; touch.fire = false; document.body.classList.remove('touchUI'); } });
+  api.touch = touch;
   cv.addEventListener('mousedown', e => { Audio.init(); toCanvas(e); if (e.button === 0) input.down = true; if (e.button === 2) input.right = true; });
   window.addEventListener('mouseup', e => { if (e.button === 0) input.down = false; if (e.button === 2) input.right = false; });
   cv.addEventListener('contextmenu', e => e.preventDefault());

@@ -33,9 +33,9 @@ const Game = (() => {
   const R = id => (p.rec[id] || 0);
   const st = {
     dmg: () => (R('sunrise') && room && room.t < 4 && room.state !== 'clear' ? 1 + 0.7 * R('sunrise') : 1) * p.s.dmg * p.s.dmgMul * (1 + 0.08 * p.el.fire) * Math.pow(1.35, R('eclipse')) * (1 + 0.12 * p.s.blood * Math.max(0, p.s.maxHp - p.hp)) * (p.s.greed ? 1 + 0.01 * Math.floor(p.coins / 10) : 1) * (p.s.lastStand && p.hp <= 1 ? 1 + p.s.lastStand : 1),
-    rate: () => (p.s.bell && p.hp <= 1 ? 2 : 1) * (p.buffT > 0 ? 1.8 : 1) * p.s.rate * p.s.rateMul * (1 + 0.08 * p.el.volt) * (p.s.rush && room && room.t < 8 && (room.state === 'fight' || room.state === 'bossfight') ? 1 + 0.6 * p.s.rush : 1),
-    count: () => p.s.count + Math.floor(p.el.void / 2),
-    homing: () => p.s.homing + p.el.void * 0.9,
+    rate: () => Math.pow(1.25, R('blaze')) * (p.s.bell && p.hp <= 1 ? 2 : 1) * (p.buffT > 0 ? 1.8 : 1) * p.s.rate * p.s.rateMul * (1 + 0.08 * p.el.volt) * (p.s.rush && room && room.t < 8 && (room.state === 'fight' || room.state === 'bossfight') ? 1 + 0.6 * p.s.rush : 1),
+    count: () => p.s.count + Math.floor(p.el.void / 2) + R('cosmic'),
+    homing: () => p.s.homing + p.el.void * 0.9 + 1.2 * R('cosmic'),
     pierce: () => p.s.pierce + 2 * R('plasma'),
     speed: () => p.s.shotSpeed * Math.pow(1.3, R('plasma')),
     size: () => p.s.size * (R('eclipse') ? 1.45 : 1),
@@ -451,6 +451,7 @@ const Game = (() => {
     if (L.void) e.vmark = 2.5;
     if (L.void >= 3 && Math.random() < 0.05 && holes.length < 6) hole(e.x, e.y);
     if (p.s.explode && b) explode(b.x, b.y, 38 + 10 * p.s.explode, dmg * 0.45 * p.s.explode, '#ffae2b', e);
+    if (R('hazard') && b && Math.random() < Math.min(0.5, 0.12 * R('hazard'))) { explode(b.x, b.y, 50, dmg * 1.2 + 8, '#b6ff3d', e); e.poison = Math.max(e.poison, 2); e.pstacks = Math.min(5 * Math.max(1, p.el.venom) + 3, (e.pstacks || 0) + 1); }
     if (p.s.split && b && b.gen === 0 && b.kind === 'n') {
       for (let i = 0; i < 3 * p.s.split; i++) { const a = Math.random() * 6.283; pb.push({ x: b.x, y: b.y, vx: Math.cos(a) * 380, vy: Math.sin(a) * 380, r: Math.max(3, b.r * 0.65), dmg: b.dmg * 0.4, life: 0.35, pierce: 0, bounce: 0, homing: 1.5, hit: [e.id], gen: 1, frac: 0, kind: 'split' }); }
     }
@@ -577,11 +578,11 @@ const Game = (() => {
   let shooter = '';
   function hurtPlayer(n = 1, force = false, cause = '') {
     if (!force && (p.inv > 0 || p.dashT > 0)) return;
-    if (!force && p.s.block && Math.random() < p.s.block) { p.inv = 0.5; num(p.x, p.y - 26, 'ブロック', '#ffc83d', 16); ring(p.x, p.y, 30, '#ffc83d'); Audio.S.crit(); return; }
+    if (!force && (p.s.block || R('snow')) && Math.random() < Math.min(0.6, p.s.block + 0.2 * R('snow'))) { p.inv = 0.5; num(p.x, p.y - 26, 'ブロック', '#ffc83d', 16); ring(p.x, p.y, 30, '#ffc83d'); Audio.S.crit(); return; }
     p.hp -= n; p.hits++; if (room) room.hit = true; p.cause = cause || 'アクシデント';
     if (p.hp <= 0 && R('dragon') && p.saves < R('dragon')) { p.saves++; p.hp = 1; UI.banner('竜の息吹', '致命傷を耐えた！'); }
     if (p.hp <= 0 && p.s.revive > 0) { p.s.revive--; p.hp = p.s.maxHp; p.inv = 2.5; UI.banner('不死鳥の羽', 'ハート全回復で立ち上がった！'); burst(p.x, p.y, '#ffae2b', 60, 400, 1); eb = []; }
-    p.inv = diff.inv * p.s.invMul;
+    p.inv = diff.inv * p.s.invMul * (1 + 0.5 * R('snow'));
     addShake(10); hitstop = 0.08; Audio.S.hurt(); rumble(140, 0.9);
     burst(p.x, p.y, '#ff4f7a', 20, 240, 0.5);
     if (p.s.clearOnHit) { for (const b of eb) burst(b.x, b.y, '#bdf3ff', 2, 80, 0.3); eb = []; }

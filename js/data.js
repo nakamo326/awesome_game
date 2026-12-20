@@ -32,6 +32,10 @@ const RECIPES = [
   { id: 'thunder',  ing: ['venom', 'volt', 'volt'], name: 'サンダーヘッド', desc: '毒を受けた敵が倒れると、近くの敵3体へ稲妻が走る。', hint: '雷二つに毒。嵐の前の、ねっとりした空気。' },
   { id: 'abyss',    ing: ['venom', 'void', 'void'], name: 'アビス', desc: 'ブラックホールが長く残り、消えた跡に毒沼を残す。', hint: '虚二つに毒。底の見えない深い一杯。' },
   { id: 'mirage',   ing: ['fire', 'volt', 'void'], name: 'ミラージュ', desc: 'ダッシュすると、その場に幻影が残って2.5秒間撃ち続ける。', hint: '炎・雷・虚を一つずつ。揺らめく影が、もう一人のきみ。' },
+  { id: 'blaze',    ing: ['fire', 'fire', 'volt'], name: 'ブレイズ・ラッシュ', desc: '連射+25%。', hint: '炎二つに雷。指先まで熱くなる、せっかちな客の一杯。' },
+  { id: 'cosmic',   ing: ['ice', 'volt', 'void'], name: 'コズミック・トニック', desc: '弾が1発増え、すべての弾が少し追尾する。', hint: '氷・雷・虚。星の並びみたいに弾が散らばる。' },
+  { id: 'hazard',   ing: ['fire', 'venom', 'volt'], name: 'ハザード・パンチ', desc: '当たった弾の12%が、その場で小さな爆発を起こす。', hint: '炎・毒・雷。混ぜるな危険、と書いてあるやつさ。' },
+  { id: 'snow',     ing: ['ice', 'ice', 'venom'], name: 'スノー・ホワイト', desc: '被弾後の無敵時間+50%。20%の確率で被弾を防ぐ。', hint: '氷二つに毒をひとしずく。白雪姫は、毒があっても目を覚ます。' },
 ];
 const recipeKey = arr => arr.slice().sort().join('+');
 const RECIPE_BY_KEY = Object.fromEntries(RECIPES.map(r => [recipeKey(r.ing), r]));
@@ -536,7 +540,7 @@ const CHARS = [
     apply: p => { p.s.dmg = 6.5; p.s.count = 2; p.s.bounce = 1; p.s.spread = 0.22; } },
   { id: 'yuzu', name: 'ユズ', role: '散弾の用心棒', desc: '弾が5発に広がる散弾。届く距離は短いが、近くでは強烈。氷1つ・毒2つの雫で始まる。', cost: -1, cond: 'チャレンジを3種類クリアすると解放',
     look: { cape: '#3e4a10', band: '#d4ff3d', hat: '#1e2608' }, ess: { ice: 1, venom: 2 },
-    apply: p => { p.s.dmg = 4.4; p.s.count = 5; p.s.spread = 0.15; p.s.range = 0.36; p.s.rate = 2.5; p.s.shotSpeed = 560; } },
+    apply: p => { p.s.dmg = 5; p.s.count = 5; p.s.spread = 0.14; p.s.range = 0.46; p.s.rate = 2.6; p.s.shotSpeed = 580; } },
 ];
 const CHAR_BY_ID = Object.fromEntries(CHARS.map(c => [c.id, c]));
 
